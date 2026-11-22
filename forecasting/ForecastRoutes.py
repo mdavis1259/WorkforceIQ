@@ -1,9 +1,14 @@
-from flask import (jsonify, render_template, redirect, request, url_for, Blueprint)
-from flask_login import login_required
+import uuid
+import hmac
+import secrets
+from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint)
+from flask_login import (login_required, current_user)
+from functools import wraps
 from database.connection import get_db_connection
 from forecasting.ForecastRepository import ForecastRepository
 from forecasting.ForecastService import ForecastService
 from dataclasses import asdict
+from errors import InsufficientHistoryError
 
 
 forecasting_bp = Blueprint(
@@ -223,6 +228,7 @@ def approve_forecast():
     "/api/forecasts/submit", methods=["POST"]
 )
 @login_required
+@manager_required
 def submit_historical_data():
     """ Allows the user to upload historical data in CSV format (Future Release Feature)"""
     pass
@@ -231,6 +237,7 @@ def submit_historical_data():
     "/api/forecasts/generate", methods=["POST"]
 )
 @login_required
+@manager_required
 def generate_forecast_api():
     conn = None
 
@@ -252,6 +259,7 @@ def generate_forecast_api():
     "/api/forecasts", methods=["GET"]
 )
 @login_required
+@manager_required
 def get_forecasts():
 
     conn = None
