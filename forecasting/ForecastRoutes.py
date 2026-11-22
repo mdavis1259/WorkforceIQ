@@ -1,15 +1,9 @@
-import uuid
-import hmac
-import secrets
-from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint)
-from flask_login import (login_required, current_user)
-from functools import wraps
+from flask import (jsonify, render_template, redirect, request, url_for, Blueprint)
+from flask_login import login_required
 from database.connection import get_db_connection
 from forecasting.ForecastRepository import ForecastRepository
 from forecasting.ForecastService import ForecastService
 from dataclasses import asdict
-from shared.exceptions import InsufficientHistoryError
-
 
 forecasting_bp = Blueprint(
     "forecast",
@@ -223,3 +217,56 @@ def approve_forecast():
             conn.close()
 
     return redirect(url_for("forecast.forecast"))
+
+@forecasting_bp.route(
+    "/api/forecasts/submit", methods=["POST"]
+)
+@login_required
+def submit_historical_data():
+    pass
+
+@forecasting_bp.route(
+    "/api/forecasts/generate", methods=["POST"]
+)
+@login_required
+def generate_forecast_api():
+    conn = None
+
+    try:
+        service, conn = _build_forecast_service()
+
+        forecasts = service.generate(request.get_json())
+
+        return jsonify([
+            asdict(forecast)
+            for forecast in forecasts
+        ]), 201
+
+    finally:
+        if conn:
+            conn.close()
+
+@forecasting_bp.route(
+    "/api/forecasts", methods=["GET"]
+)
+@login_required
+def get_forecasts():
+
+    conn = None
+
+    try:
+        service, conn = _build_forecast_service()
+
+        start_date = request.args.get("from")
+        end_date = request.args.get("to")
+
+        forecasts = service.get_range(start_date, end_date)
+
+        return jsonify([
+            asdict(forecast)
+            for forecast in forecasts
+        ]), 200
+
+    finally:
+        if conn:
+            conn.close()
