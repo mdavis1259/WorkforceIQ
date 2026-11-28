@@ -1,8 +1,34 @@
 # TODO: refactor to utilize data objects not rows
 
+"""
+Main data flows:
+
+Planning - Scheduling collects: 
+            - availability and time off from Availability Management,
+            - wages and hour limits from Employee Management,
+            - and required labor hours and budget from Forecasting.
+           It uses theses to create a draft schedule.
+
+Approval - The manager reviews the draft and can edit it.
+           Scheduling checks each edit against the rules and records the approval.
+
+Review - Only Managers can make changes to the schedule.
+         Employees can only view their own schedule.            
+
+Every Shift Assignment must follow four rules:
+     - The employee is available for the date and shift
+     - The employee has the qualifications for the assigned role
+     - The employee's total hours for the week stay at or below max_hours_per_week
+     - The employee does not have two overlapping shifts on the same day
+
+The weekly labor budget is a limit honored by the application; however, going over is allowed
+with a warning, since the Manager has the final say.
+"""
+
 from shared.exceptions import ValidationError
 from datetime import datetime, timedelta
-from scheduling.Shift import (ShiftAssignment, ShiftRequirement)
+from scheduling.ShiftAssignment import ShiftAssignment
+from scheduling.StaffingRequirement import StaffingRequirement
 from scheduling.Schedule import Schedule
 
 class SchedulingService:
@@ -19,10 +45,6 @@ class SchedulingService:
         self.availability_service = availability_service
         self.forecasting_service = forecasting_service
         self.availability_service = availability_service
-
-    # TODO: Temporary Compatibility Wrappers
-    def get_schedule(self, week_start):
-        return self.get_week(week_start)
 
     def create_assignment(
         self,
@@ -42,41 +64,14 @@ class SchedulingService:
             hours
         )
 
-    def create_shift(
-        self,
-        shift_name,
-        start_time,
-        end_time
-    ):
-        if not shift_name:
-            raise ValidationError(
-                "Shift name is required."
-            )
+    def validate_assignment(self, assignment_id):
+        pass
 
-        return self.scheduling_repository.create_shift(
-            shift_name,
-            start_time,
-            end_time
-        )
+    def update_assignment(self, assignment_id, employee_id):
+        pass
 
-    def update_shift(self, *args, **kwargs):
-        return self.availability_service.update_shift(
-            *args,
-            **kwargs
-        )
-
-    def delete_shift(self, *args, **kwargs):
-        return self.availability_service.delete_shift(
-            *args,
-            **kwargs
-        )
-
-    def update_workday(self, *args, **kwargs):
-        return self.availability_service.update_workday(
-            *args,
-            **kwargs
-        )
-
+    def remove_assignment(self, assignment_id):
+        self.repository.delete_assignment(assignment_id)
 
     def get_shift_details(self, schedule_id, shift_id, schedule_date, workday_id):
 
@@ -238,7 +233,7 @@ class SchedulingService:
 
             schedule_date = self.get_schedule_date(week_start, requirement["workday_id"])
 
-            employees = self.scheduling_repository.get_employees_by_role(requirement["role_id"])
+            employees = self.get_employees_by_role(requirement["role_id"])
 
             for employee in employees:
                 considered_employee_ids.add(employee["employee_id"])
@@ -286,9 +281,9 @@ class SchedulingService:
                 summary["unfilled_requirements"] += 1
 
                 summary["requirements"].append({
-                    "workday": requirement["day_name"],
-                    "shift": requirement["shift_name"],
-                    "role": requirement["role_name"],
+                    "workday_id": requirement.workday_id,
+                    "shift_id": requirement.shift_id,
+                    "role_id": requirement.role_id,
                     "required_count": required_count,
                     "assigned_count": 0
                 })
@@ -331,11 +326,11 @@ class SchedulingService:
                 summary["unfilled_requirements"] += 1
 
             summary["requirements"].append({
-                "workday": requirement["day_name"],
-                "shift": requirement["shift_name"],
-                "role": requirement["role_name"],
+                "workday_id": requirement.workday_id,
+                "shift_id": requirement.shift_id,
+                "role_id": requirement.role_id,
                 "required_count": required_count,
-                "assigned_count": assigned_count
+                "assigned_count": 0
             })
 
             forecasts = []
@@ -390,3 +385,15 @@ class SchedulingService:
     ):
         return self.scheduling_repository.get_assignments(schedule_id)
     
+
+# TODO: Compatibility methods to remove after refactor
+    def get_schedule(self, week_start):
+        return self.get_week(week_start)
+
+    def create_shift(self, shift_name, start_time, end_time):
+        if not shift_name:
+            raise ValidationError("Shift name is required.")
+        return self.scheduling_repository.create_shift(shift_name, start_time, end_time)
+
+    def get_employees_by_role(self, role_id):
+        return self.scheduling_repository.get_employees_by_role(role_id)
