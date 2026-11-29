@@ -27,8 +27,7 @@ from availability.AvailabilityService import AvailabilityService
 from shared.exceptions import (ValidationError, ForecastMissingError, RuleViolationError)
 
 
-scheduling_bp = Blueprint(
-    "scheduling",
+scheduling_bp = Blueprint("scheduling",
     __name__,
     template_folder="templates"
 )
@@ -170,6 +169,81 @@ def generate_week():
     
     finally:
         conn.close()
+
+@scheduling_bp.route("/schedule/generate", methods=["POST"])
+@login_required
+def generate_schedule():
+
+    service, conn = _build_scheduling_service()
+
+    try:
+
+        week_start = request.form["week_start"]
+
+        schedule, summary = service.generate_week(week_start)
+
+        assignments = service.get_assignments(schedule["schedule_id"])
+
+        return render_template(
+            "schedule.html", 
+            schedule=schedule, 
+            assignments=assignments,
+            summary=summary
+        )
+    
+    finally:
+        if conn:
+            conn.close()
+
+@scheduling_bp.route("/schedule")
+@login_required
+def schedule_workbench():
+
+    service, conn = _build_scheduling_service()
+
+    try:
+
+        schedule = None
+        assignments = []
+
+        summary = {
+            "requirements_processed": 0,
+            "employees_considered": 0,
+            "employees_assigned": 0,
+            "unfilled_requirements": 0,
+            "requirements": []
+        }
+
+        # TODO: Rebuilding route
+        forecast_status = "missing"
+
+        today = datetime.today().date().isoformat()
+
+        week_start = request.args.get("week_start")
+
+        forecast_summary = {
+            "projected_sales": 0,
+            "required_labor_hours": 0,
+            "labor_budget": 0
+        }
+
+        if week_start:
+            week_start_date = datetime.fromisoformat(week_start).date()
+            week_end = (week_start_date + timedelta(days=6)).isoformat()
+
+            forecast_summary = service.forecasting_service.get_forecast_summary(week_start, week_end)
+            forecast_status = forecast_summary["status"]
+
+            schedule = service.get_schedule(week_start)
+
+            if schedule:
+
+                assignments = service.get_assignments(schedule["schedule_id"])
+        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today)
+    
+    finally:
+        if conn:
+            conn.close()
 
 # Get the schedule for a week2
 @scheduling_bp.route("/api/schedules", methods=["GET"])
@@ -479,9 +553,23 @@ def update_staffing_requirement():
         if conn:
             conn.close()
 
-
-# TODO: Compatibility Routes to remove after refactor
-@scheduling_bp.route("/schedule")
+@scheduling_bp.route("/api/schedules/shifts/<int:shift_id>", methods=["GET"])
 @login_required
-def schedule_workbench():
-    pass
+def get_shift_details(shift_id):
+
+    service, conn = _build_scheduling_service()
+
+    try:
+
+        schedule_id = request.args.get("schedule_id", type=int)
+
+        workday_id = request.args.get("workday_id", type=int)
+
+        schedule_date = request.args.get("schedule_date")
+
+        details = service.get_shift_details(schedule_id, shift_id, schedule_date, workday_id)
+
+        return jsonify(details)
+
+    finally:
+        conn.close()

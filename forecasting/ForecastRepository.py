@@ -87,6 +87,8 @@ class ForecastRepository:
 
         self.conn.commit()
 
+        return cursor.lastrowid
+
 
     def get_forecasts(self):
         """
@@ -149,6 +151,8 @@ class ForecastRepository:
 
         self.conn.commit()
 
+        return cursor.lastrowid
+
     def update_forecast(self, forecast_id, projected_sales, labor_budget):
 
         cursor = self.conn.cursor()
@@ -161,6 +165,8 @@ class ForecastRepository:
         """, (projected_sales, labor_budget, forecast_id))
 
         self.conn.commit()
+
+        return cursor.lastrowid
 
     def update_draft_forecasts(self, labor_percent, uncertainty):
 
@@ -175,3 +181,5 @@ class ForecastRepository:
         )
 
         self.conn.commit()
+
+        return cursor.lastrowid

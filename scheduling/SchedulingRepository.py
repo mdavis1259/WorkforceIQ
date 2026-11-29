@@ -46,6 +46,31 @@ class SchedulingRepository:
             for row in cursor.fetchall()
         ]
 
+    def get_staffing_requirements_by_shift(self, workday_id, shift_id):
+    
+            cursor = self.conn.cursor()
+    
+            cursor.execute("""
+                SELECT *
+                FROM StaffingRequirements
+                WHERE workday_id = ?
+                AND shift_id = ?
+                ORDER BY
+                    workday_id,
+                    shift_id,
+                    role_id
+            """, (workday_id, shift_id))
+            return [
+                StaffingRequirement(
+                    requirement_id=row["requirement_id"],
+                    workday_id=row["workday_id"],
+                    shift_id=row["shift_id"],
+                    role_id=row["role_id"],
+                    required_count=row["required_count"]
+                )
+                for row in cursor.fetchall()
+            ]
+
     def get_staffing_requirement_by_id(
         self,
         requirement_id

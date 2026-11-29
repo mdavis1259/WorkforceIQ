@@ -217,7 +217,7 @@ def recalculate_forecast():
 
 @forecasting_bp.route(
     "/forecast/approve",
-    methods=["POST"]
+    methods=["GET", "POST"]
 )
 @login_required
 @manager_required
@@ -229,8 +229,6 @@ def approve_forecast():
         service, conn = _build_forecast_service()
 
         forecast_id = request.form.get("forecast_id")
-        
-        print("Forecast ID: " + forecast_id)
 
         if not forecast_id or forecast_id == "None":
             

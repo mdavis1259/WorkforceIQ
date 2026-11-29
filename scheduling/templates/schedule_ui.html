@@ -89,7 +89,7 @@
                 <div class="col-md-3">
                     <h6>Projected Sales</h6>
                     <div class="fs-5">
-                        ${{ "{:,.2f}".format(forecast_summary.projected_sales) }}
+                        ${{ "{:,.2f}".format(forecast_summary.projected_sales if forecast_summary else 0) }}
                     </div>
                 </div>
 
@@ -476,6 +476,8 @@ document.addEventListener("DOMContentLoaded", function () {
             ],
 
             eventClick: async function(info) {
+
+                console.log("Event clicked:", info.event);
 
                 const shiftId = info.event.id;
 

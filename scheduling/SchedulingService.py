@@ -77,13 +77,19 @@ class SchedulingService:
 
         assignments = self.scheduling_repository.get_assignments_for_shift(schedule_id, shift_id, schedule_date)
 
-        requirements = self.scheduling_repository.get_requirements_for_shift(workday_id, shift_id)
+        requirements = self.scheduling_repository.get_staffing_requirements_by_shift(workday_id, shift_id)
 
         required_count = sum(r.required_count for r in requirements)
 
         assigned_count = len(assignments)
 
+        shift_name = "Morning Shift"
+
+        day_name = "Monday"
+
         return {
+            "shift_name": shift_name,
+            "workday": day_name,
             "required_count": required_count,
             "assigned_count": assigned_count,
             "open_slots": required_count - assigned_count,

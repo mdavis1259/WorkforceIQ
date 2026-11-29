@@ -123,6 +123,33 @@ class ForecastService:
     def get_range(self, start_date, end_date):
         return self.repository.get_range(start_date, end_date)
 
+    def get_forecast_summary(self, start_date, end_date):
+        forecasts = self.get_range(start_date, end_date)
+
+        if not forecasts:
+            return {
+                "projected_sales": 0,
+                "required_labor_hours": 0,
+                "labor_budget": 0,
+                "status": "missing"
+            }      
+
+        statuses = [forecast.status for forecast in forecasts]
+
+        if all(status == "Approved" for status in statuses):
+            status = "approved"
+        elif any(status == "Approved" for status in statuses):
+            status = "partial"
+        else:
+            status = "missing"
+
+        return {
+            "projected_sales": round(sum(forecast.projected_sales for forecast in forecasts)),
+            "required_labor_hours": round(sum(forecast.required_labor_hours for forecast in forecasts)),
+            "labor_budget": round(sum(forecast.labor_budget for forecast in forecasts)),
+            "status": status
+        }
+
     def update_forecast(self, forecast_id, projected_sales, labor_target_percent=18.0):
 
         labor_budget = round(projected_sales * (labor_target_percent / 100), 2)
