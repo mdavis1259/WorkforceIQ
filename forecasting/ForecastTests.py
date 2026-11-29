@@ -16,7 +16,7 @@ Tests verify:
 import unittest
 from dataclasses import fields
 from forecasting.ForecastService import ForecastService
-from errors import InsufficientHistoryError
+from shared.exceptions import InsufficientHistoryError
 
 class MockForecastRepository:
     """

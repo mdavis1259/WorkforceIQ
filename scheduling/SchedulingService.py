@@ -31,19 +31,19 @@ class SchedulingService:
     ):
 
         if not shift_name:
-            raise ValidationError(
-                "Shift name is required."
-            )
+            raise ValidationError([
+                {"field": "shift_name", "issue": "Shift name is required."}
+            ])
 
         if not start_time:
-            raise ValidationError(
-                "Start time is required."
-            )
+            raise ValidationError([
+                {"field": "start_time", "issue": "Start time is required."}
+            ])
 
         if not end_time:
-            raise ValidationError(
-                "End time is required."
-            )
+            raise ValidationError([
+                {"field": "end_time", "issue": "End time is required."}
+            ])
 
         return self.scheduling_repository.create_shift(
             shift_name,
@@ -60,24 +60,24 @@ class SchedulingService:
     ):
 
         if shift_id is None:
-            raise ValidationError(
-                "Shift ID is required."
-            )
+            raise ValidationError([
+                {"field": "shift_id", "issue": "Shift ID is required."}
+            ])
 
         if not shift_name:
-            raise ValidationError(
-                "Shift name is required."
-            )
+            raise ValidationError([
+                {"field": "shift_name", "issue": "Shift name is required."}
+            ])
 
         if not start_time:
-            raise ValidationError(
-                "Start time is required."
-            )
+            raise ValidationError([
+                {"field": "start_time", "issue": "Start time is required."}
+            ])
 
         if not end_time:
-            raise ValidationError(
-                "End time is required."
-            )
+            raise ValidationError([
+                {"field": "end_time", "issue": "End time is required."}
+            ])
 
         existing_shift = (
             self.scheduling_repository.get_shift_by_id(
@@ -86,9 +86,9 @@ class SchedulingService:
         )
 
         if existing_shift is None:
-            raise ValidationError(
-                "Shift not found."
-            )
+            raise ValidationError([
+                {"field": "shift_id", "issue": "Shift not found."}
+            ])
 
         return self.scheduling_repository.update_shift(
             shift_id,
@@ -100,12 +100,16 @@ class SchedulingService:
     def delete_shift(self, shift_id):
 
         if shift_id is None:
-            raise ValidationError("Shift ID is required.")
+            raise ValidationError([
+                {"field": "shift_id", "issue": "Shift ID is required."}
+            ])
 
         existing_shift = self.scheduling_repository.get_shift_by_id(shift_id)
 
         if existing_shift is None:
-            raise ValidationError("Shift not found.")
+            raise ValidationError([
+                {"field": "shift_id", "issue": "Shift not found."}
+            ])
 
         self.scheduling_repository.delete_shift(shift_id)
 
@@ -126,29 +130,29 @@ class SchedulingService:
     ):
 
         if workday_id is None:
-            raise ValidationError(
-                "Workday is required."
-            )
+            raise ValidationError([
+                {"field": "workday_id", "issue": "Workday is required."}
+            ])
 
         if shift_id is None:
-            raise ValidationError(
-                "Shift is required."
-            )
+            raise ValidationError([
+                {"field": "shift_id", "issue": "Shift is required."}
+            ])
 
         if role_id is None:
-            raise ValidationError(
-                "Role is required."
-            )
+            raise ValidationError([
+                {"field": "role_id", "issue": "Role is required."}
+            ])
 
         if required_count is None:
-            raise ValidationError(
-                "Required count is required."
-            )
+            raise ValidationError([
+                {"field": "required_count", "issue": "Required count is required."}
+            ])
 
         if int(required_count) < 1:
-            raise ValidationError(
-                "Required count must be greater than zero."
-            )
+            raise ValidationError([
+                {"field": "required_count", "issue": "Required count must be greater than zero."}
+            ])
 
         if self.scheduling_repository.staffing_requirement_exists(workday_id, shift_id, role_id):
             return None
@@ -167,19 +171,19 @@ class SchedulingService:
     ):
 
         if requirement_id is None:
-            raise ValidationError(
-                "Requirement ID is required."
-            )
+            raise ValidationError([
+                {"field": "requirement_id", "issue": "Requirement ID is required."}
+            ])
 
         if required_count is None:
-            raise ValidationError(
-                "Required count is required."
-            )
+            raise ValidationError([
+                {"field": "required_count", "issue": "Required count is required."}
+            ])
 
         if int(required_count) < 1:
-            raise ValidationError(
-                "Required count must be greater than zero."
-            )
+            raise ValidationError([
+                {"field": "required_count", "issue": "Required count must be greater than zero."}
+            ])
 
         return self.scheduling_repository.update_staffing_requirement(
             requirement_id,
@@ -192,9 +196,9 @@ class SchedulingService:
     ):
 
         if requirement_id is None:
-            raise ValidationError(
-                "Requirement ID is required."
-            )
+            raise ValidationError([
+                {"field": "requirement_id", "issue": "Requirement ID is required."}
+            ])
 
         self.scheduling_repository.delete_staffing_requirement(requirement_id)
 
@@ -209,12 +213,16 @@ class SchedulingService:
     def update_workday(self, workday_id, active):
         
         if workday_id is None:
-            raise ValidationError("Workday ID is required.")
+            raise ValidationError([
+                {"field": "workday_id", "issue": "Workday ID is required."}
+            ])
 
         existing = self.scheduling_repository.get_workday_by_id(workday_id)
 
         if existing is None:
-            raise ValidationError("Workday not found.")
+            raise ValidationError([
+                {"field": "workday_id", "issue": "Workday not found."}
+            ])
 
         return self.scheduling_repository.update_workday(workday_id, active)
 
@@ -225,7 +233,9 @@ class SchedulingService:
     def create_schedule(self, week_start):
         
         if not week_start:
-            raise ValidationError("Week start date is required.")
+            raise ValidationError([
+                {"field": "week_start", "issue": "Week start date is required."}
+            ])
 
         existing = self.get_schedule(week_start)
         if existing:
@@ -406,7 +416,9 @@ class SchedulingService:
         hours
     ):
         if schedule_id is None:
-            raise ValidationError("Schedule ID is required.")
+            raise ValidationError([
+                {"field": "schedule_id", "issue": "Schedule ID is required."}
+            ])
 
         return self.scheduling_repository.create_assignment(
             schedule_id,
