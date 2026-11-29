@@ -144,7 +144,28 @@ class SchedulingTests(unittest.TestCase):
                 schedule_date TEXT NOT NULL,
                 hours REAL NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS EmployeeQualifications(
+                employee_id INTEGER NOT NULL,
+                qualification_id INTEGER NOT NULL,
+                PRIMARY KEY (employee_id, qualification_id),
+                CONSTRAINT fk_eq_employee
+                FOREIGN KEY (employee_id) REFERENCES Employees(employee_id),
+                CONSTRAINT fk_eq_qualification
+                FOREIGN KEY (qualification_id) REFERENCES Qualifications(qualification_id)
+            );
             """
+        )
+
+        conn.executemany(
+            """
+            INSERT INTO EmployeeQualifications (employee_id, qualification_id) 
+            VALUES (?, ?)""",
+            [
+                (1, 1), (1, 2),
+                (2, 1), (2, 2), (2, 3), (2, 4),
+                (3, 5)
+            ]
         )
 
         conn.executemany(

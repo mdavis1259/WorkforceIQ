@@ -72,6 +72,17 @@ class EmployeeRepository:
         rows = _rows(cursor)
         return rows[0] if rows else None
 
+    def get_employees_by_role(self, role_id):
+        cursor = self.conn.execute(
+            """
+            SELECT *
+            FROM Employees WHERE role_id = ?
+            """,
+            (role_id,)
+        )
+        rows = cursor.fetchall()
+        return rows if rows else None
+
     def insert_employee(self, data):
         cursor = self.conn.execute(
             """

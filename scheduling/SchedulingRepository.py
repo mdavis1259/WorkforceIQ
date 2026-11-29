@@ -393,22 +393,6 @@ class SchedulingRepository:
 
         return row[0] if row else 0
 
-    def get_staffing_requirement_rows(self):
-        return self.get_staffing_requirements()
-
-    def get_employees_by_role(self, role_id):
-        
-        cursor = self.conn.cursor()
-        
-        cursor.execute("""
-            SELECT *
-            FROM Employees
-            WHERE role_id = ?
-            AND active = 1
-        """, (role_id,))
-
-        return cursor.fetchall()
-
     def create_shift(self, shift_name, start_time, end_time):
 
         cursor = self.conn.cursor()

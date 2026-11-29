@@ -67,6 +67,13 @@ class EmployeeService:
         qualification_ids = self.repository.get_qualification_ids(employee_id)
         return self._to_employee(row, qualification_ids)
 
+    def get_employees_by_role(self, role_id):
+        rows = self.repository.get_employees_by_role(role_id)
+        if rows is None:
+            raise NotFoundError("No Employees with that Role were found.")
+        employees = [self._to_employee(row, self.repository.get_qualification_ids(row["employee_id"])) for row in rows]
+        return employees
+
     def list_roles(self):
         return self.repository.list_roles()
 

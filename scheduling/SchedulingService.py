@@ -75,6 +75,8 @@ class SchedulingService:
 
     def get_shift_details(self, schedule_id, shift_id, schedule_date, workday_id):
 
+        availabile_employees = self.availability_service.list_available(schedule_date, shift_id)
+
         assignments = self.scheduling_repository.get_assignments_for_shift(schedule_id, shift_id, schedule_date)
 
         requirements = self.scheduling_repository.get_staffing_requirements_by_shift(workday_id, shift_id)
@@ -227,7 +229,7 @@ class SchedulingService:
             "daily_variance": {}
         }
 
-        requirements = (self.scheduling_repository.get_staffing_requirement_rows())
+        requirements = (self.scheduling_repository.get_staffing_requirements())
 
         considered_employee_ids = set()
 
@@ -235,14 +237,14 @@ class SchedulingService:
 
             summary["requirements_processed"] += 1
 
-            required_count = requirement["required_count"]
+            required_count = requirement.required_count
 
-            schedule_date = self.get_schedule_date(week_start, requirement["workday_id"])
+            schedule_date = self.get_schedule_date(week_start, requirement.workday_id)
 
-            employees = self.get_employees_by_role(requirement["role_id"])
+            employees = self.employee_service.get_employees_by_role(requirement.role_id)
 
             for employee in employees:
-                considered_employee_ids.add(employee["employee_id"])
+                considered_employee_ids.add(employee.employee_id)
 
             summary["employees_considered"] = len(considered_employee_ids)
 
@@ -258,9 +260,9 @@ class SchedulingService:
                 employee
                 for employee in candidate_employees
                 if self.availability_service.is_employee_available(
-                    employee["employee_id"],
-                    requirement["workday_id"],
-                    requirement["shift_id"]
+                    employee.employee_id,
+                    requirement.workday_id,
+                    requirement.shift_id
                 )
             ]
 
@@ -269,16 +271,16 @@ class SchedulingService:
                 employee
                 for employee in candidate_employees
                 if (self.scheduling_repository.get_employee_hours_for_week(
-                    employee["employee_id"], week_start) + 8 <= employee["max_hours_per_week"])]
+                    employee.employee_id, week_start) + 8 <= employee.max_hours_per_week)]
 
             # Overlap filter
             candidate_employees = [
                 employee
                 for employee in candidate_employees
                 if not self.scheduling_repository.has_overlapping_assignment(
-                    employee["employee_id"],
+                    employee.employee_id,
                     schedule_date,
-                    requirement["shift_id"]
+                    requirement.shift_id
                 )
             ]
 
@@ -305,20 +307,20 @@ class SchedulingService:
 
                 self._create_assignment(
                     schedule.schedule_id,
-                    employee["employee_id"],
-                    requirement["role_id"],
-                    requirement["shift_id"],
+                    employee.employee_id,
+                    requirement.role_id,
+                    requirement.shift_id,
                     schedule_date,
                     8
                 )
 
                 print(
-                    employee["first_name"],
-                    employee["hourly_rate"],
+                    employee.first_name,
+                    employee.hourly_rate,
                     schedule_date
                 )
 
-                labor_cost = employee["hourly_rate"] * 8
+                labor_cost = employee.hourly_rate * 8
 
                 if schedule_date not in summary["daily_labor_cost"]:
                     summary["daily_labor_cost"][schedule_date] = 0
@@ -400,6 +402,3 @@ class SchedulingService:
         if not shift_name:
             raise ValidationError("Shift name is required.")
         return self.scheduling_repository.create_shift(shift_name, start_time, end_time)
-
-    def get_employees_by_role(self, role_id):
-        return self.scheduling_repository.get_employees_by_role(role_id)
