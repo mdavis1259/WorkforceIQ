@@ -77,5 +77,8 @@ class ForecastMissingError(Exception):
 
 class RuleViolationError(Exception):
     """Scheduling operation violates one or more business rules."""
-    pass
+    def __init__(self, message, details=None):
+        super().__init__(message)
+        self.details = details or []
+        
 

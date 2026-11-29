@@ -637,3 +637,15 @@ class AvailabilityService:
             raise ValidationError([{"field": "end_date", "issue": "must be on or after start_date"}])
         if end >= date.max:
             raise ValidationError([{"field": "end_date", "issue": "is too far in the future"}])
+
+    #==========================================
+    # HELPER FUNCTIONS FOR SCHEDULING
+    #==========================================
+    def get_shift_name_by_id(self,shift_id):
+        return self.availability_repository.get_shift_name_by_id(shift_id)
+
+    def create_shift(self, shift_name, start_time, end_time):
+        if not shift_name:
+            raise ValidationError("Shift name is required.")
+        
+        return self.availability_repository.create_shift(shift_name, start_time, end_time)

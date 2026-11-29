@@ -447,7 +447,7 @@ class SchedulingTests(unittest.TestCase):
             with self.assertRaises(
                 ValidationError
             ):
-                service.create_shift(
+                service.availability_service.create_shift(
                     "",
                     "08:00",
                     "16:00"
@@ -515,7 +515,7 @@ class SchedulingTests(unittest.TestCase):
 
         self.assertEqual(schedule.week_start, "2026-11-09")
     
-    def test_create_assignment_persists_record(self):
+    def test_create_shift_assignment_persists_record(self):
         
         service, conn = self.get_service()
 
@@ -523,7 +523,7 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -545,7 +545,7 @@ class SchedulingTests(unittest.TestCase):
             [(101,)]
         )
 
-    def test_get_assignments_returns_rows(self):
+    def test_get_shift_assignments_returns_rows(self):
         
         service, conn = self.get_service()
 
@@ -553,7 +553,7 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -562,7 +562,7 @@ class SchedulingTests(unittest.TestCase):
                 8
             )
 
-            assignments = service.get_assignments(schedule.schedule_id)
+            assignments = service.get_shift_assignments(schedule.schedule_id)
         
         finally:
             conn.close()
@@ -596,7 +596,7 @@ class SchedulingTests(unittest.TestCase):
             [(1,)]
         )
 
-    def test_generate_week_creates_assignments(self):
+    def test_generate_week_creates_shift_assignments(self):
 
         service, conn = self.get_service()
 
@@ -613,7 +613,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 schedule.schedule_id
             )
 
@@ -644,7 +644,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 schedule.schedule_id
             )
 
@@ -693,7 +693,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 schedule.schedule_id
             )
 
@@ -728,7 +728,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 schedule.schedule_id
             )
 
@@ -749,7 +749,7 @@ class SchedulingTests(unittest.TestCase):
             service.create_staffing_requirement(1, 1, 1, 1)
 
             schedule, _ = service.generate_week("2026-11-09")
-            assignments = service.get_assignments(schedule.schedule_id)
+            assignments = service.get_shift_assignments(schedule.schedule_id)
         finally:
             conn.close()
 
@@ -766,7 +766,7 @@ class SchedulingTests(unittest.TestCase):
             )
 
             # Employee already at max weekly hours
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -786,7 +786,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 generated_schedule.schedule_id
             )
 
@@ -807,7 +807,7 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -816,7 +816,7 @@ class SchedulingTests(unittest.TestCase):
                 8
             )
 
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -850,7 +850,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            service.create_assignment(
+            service.create_shift_assignment(
                 schedule.schedule_id,
                 101,
                 1,
@@ -896,7 +896,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 generated_schedule.schedule_id
             )
 

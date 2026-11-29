@@ -66,7 +66,8 @@ def handle_rule_violation(error):
     return api_error(
         409,
         "RULE_VIOLATION",
-        "Request conflicts with existing data or business rule."
+        str(error),
+        error.details
     )
 
 def csrf_token():

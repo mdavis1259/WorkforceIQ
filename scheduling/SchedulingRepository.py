@@ -263,7 +263,7 @@ class SchedulingRepository:
     # ASSIGNMENTS
     # ===============================================
     
-    def create_assignment(
+    def create_shift_assignment(
         self,
         schedule_id,
         employee_id,
@@ -295,7 +295,7 @@ class SchedulingRepository:
 
         self.conn.commit()
 
-    def get_assignments(self, schedule_id):
+    def get_shift_assignments(self, schedule_id):
         
         cursor = self.conn.cursor()
 
@@ -319,7 +319,7 @@ class SchedulingRepository:
         ]
     
 
-    def get_assignments_for_shift(self, schedule_id, schedule_date, shift_id):
+    def get_shift_assignments_for_shift(self, schedule_id, schedule_date, shift_id):
         
         cursor = self.conn.cursor()
 
@@ -336,6 +336,7 @@ class SchedulingRepository:
                 assignment_id=row["assignment_id"],
                 employee_id=row["employee_id"],
                 role_id=row["role_id"],
+                workday_id=row["workday_id"],
                 hours=row["hours"]
             )
             for row in cursor.fetchall()
@@ -392,21 +393,6 @@ class SchedulingRepository:
         row = cursor.fetchone()
 
         return row[0] if row else 0
-
-    def create_shift(self, shift_name, start_time, end_time):
-
-        cursor = self.conn.cursor()
-
-        cursor.execute("""
-            INSERT INTO Shifts(
-                shift_name,
-                start_time,
-                end_time
-            )
-            VALUES (?, ?, ?)
-        """, (shift_name, start_time, end_time,))
-        
-        self.conn.commit()
 
     def has_overlapping_assignment(self, employee_id, schedule_date, shift_id):
 
