@@ -668,7 +668,7 @@ class SchedulingTests(unittest.TestCase):
             1
         )
 
-    def test_generate_week_skips_role_with_no_qualified_employee(self):
+    def test_generate_week_skips_role_with_no_matching_employee(self):
 
         service, conn = self.get_service()
 
@@ -682,7 +682,7 @@ class SchedulingTests(unittest.TestCase):
                 1
             )
 
-            # Remove all managers
+            # Remove all employees assigned to Manager role
             conn.execute("""
                 DELETE FROM Employees
                 WHERE role_id = 2

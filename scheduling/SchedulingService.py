@@ -256,15 +256,16 @@ class SchedulingService:
             candidate_employees = employees
 
             # Employee Availability Filter
-            candidate_employees = [
-                employee
-                for employee in candidate_employees
+            available_employees = []
+
+            for employee in candidate_employees:
                 if self.availability_service.is_employee_available(
                     employee.employee_id,
                     requirement.workday_id,
                     requirement.shift_id
-                )
-            ]
+                ):
+                    available_employees.append(employee)
+            candidate_employees = available_employees
 
             # Weekly hour limit filter
             candidate_employees = [
