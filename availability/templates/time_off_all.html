@@ -1,0 +1,648 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% include "avail_styles.html" %}
+<style>
+    .time-off-row {
+        cursor: pointer;
+    }
+    
+    .time-off-row:hover {
+        background-color: #f5f5f5;
+    }
+
+    .availability-dialog {
+        width: min(300px, calc(100vw - 32px));
+        padding: 20px;
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .availability-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.45);
+    }
+
+    .availability-dialog h2 {
+        margin: 0 0 16px;
+        font-size: 1.25rem;
+    }
+
+    .availability-event-details p {
+        margin: 0 0 10px;
+    }
+
+    .availability-modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 20px;
+    }
+
+    .availability-modal-actions button {
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 6px;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .availability-modal-actions button[type="button"] {
+        background: #1f4e79;
+        color: white;
+    }
+
+    .availability-modal-actions button[type="button"]:hover {
+        background: #163955;
+    }
+
+    .availability-modal-actions button[type="button"]:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+    }
+
+    #reviewClose {
+        background: #1f4e79;
+        color: white;
+    }
+
+    .error-message {
+        background: #fdecea;
+        color: #b00020;
+        border: 1px solid #f5c2c7;
+        padding: 10px;
+        margin-bottom: 20px;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    .new-time-off-button {
+        display: inline-block;
+        padding: 10px 16px;
+        background: #1f4e79;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .new-time-off-button:hover {
+        background: #163955;
+    }
+
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+    }
+
+    .form-group input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d6dce5;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+        font-size: 15px;
+    }
+
+    .form-group input:focus {
+        outline: none;
+        border-color: #1f4e79;
+        box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.15);
+    }
+</style>
+
+<div class="dashboard">
+
+    <h1>
+        View All Time-Off Requests
+    </h1>
+
+    <form
+        method="GET"
+        action="{{ url_for('availability.time_off_all') }}"
+        class="emp-toolbar"
+    >
+        <input
+            type="search"
+            id="searchInput"
+            name="search"
+            value="{{ search }}"
+            placeholder="Search: Employee ID, name, or status"
+            aria-label="Search time-off requests"
+            onkeyup="filterTable()"
+        >
+
+        <button type="submit" class="emp-btn">Search</button>
+    </form>
+
+    <div style="display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; justify-content: space-between;">
+        <div style="display: flex; gap: 15px; align-items: flex-end;">
+            <div>
+                <label for="startDateFilter" style="display: block; margin-bottom: 4px; font-weight: 600; font-size: 14px;">Start Date</label>
+                <input
+                    type="date"
+                    id="startDateFilter"
+                    onchange="filterTable()"
+                    style="padding: 8px 12px; border: 1px solid #d6dce5; border-radius: 8px;"
+                >
+            </div>
+
+            <div>
+                <label for="endDateFilter" style="display: block; margin-bottom: 4px; font-weight: 600; font-size: 14px;">End Date</label>
+                <input
+                    type="date"
+                    id="endDateFilter"
+                    onchange="filterTable()"
+                    style="padding: 8px 12px; border: 1px solid #d6dce5; border-radius: 8px;"
+                >
+            </div>
+
+            {% if is_manager %}
+            <div style="display: flex; gap: 15px; align-items: flex-end;">
+                <label class="emp-check">
+                    <input
+                        type="checkbox"
+                        name="show_cancelled"
+                        value="1"
+                        {% if show_cancelled %}checked{% endif %}
+                        onchange="filterTable()"
+                    >
+                    Show cancelled
+                </label>
+                <label class="emp-check">
+                    <input
+                        type="checkbox"
+                        id="onlyFutureCheckbox"
+                        name="only_future"
+                        value="1"
+                        onchange="filterTable()"
+                    >
+                    Only future
+                </label>
+                <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}" style="display: none;">Clear</a>
+            </div>
+            {% else %}
+            <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}" style="display: none;">Clear</a>
+            {% endif %}
+        </div>
+        <button id="newTimeOffButton" class="new-time-off-button" type="button">New Time-Off Request</button>
+    </div>
+
+    <table>
+
+        <tr>
+            <th>Request ID</th>
+            <th>Employee ID</th>
+            <th>Employee Name</th>
+            <th>Start Date</th>
+            <th>End Date</th>
+            <th>Status</th>
+        </tr>
+
+        {% for request in time_off_data %}
+
+        <tr class="time-off-row" onclick="openTimeOffReview({{ request.request_id }}, this)">
+            <td>{{ request.request_id }}</td>
+            <td>{{ request.employee_id }}</td>
+            <td>
+                <a class="emp-link" href="{{ url_for('availability.availability_detail', employee_id=request.employee_id) }}" onclick="event.stopPropagation()">
+                    {% for emp in employees %}
+                        {% if emp.employee_id == request.employee_id %}
+                            {{ emp.first_name }} {{ emp.last_name }}
+                        {% endif %}
+                    {% endfor %}
+                </a>
+            </td>
+            <td>{{ request.start_date }}</td>
+            <td>{{ request.end_date }}</td>
+            <td>
+                <span class="emp-badge" style="background-color: 
+                    {% if request.status == 'Approved' %}#4CAF50
+                    {% elif request.status == 'Pending' %}#FFC107
+                    {% elif request.status == 'Rejected' %}#f44336
+                    {% else %}#9E9E9E{% endif %};">
+                    {{ request.status }}
+                </span>
+            </td>
+        </tr>
+
+        {% else %}
+
+        <tr>
+            <td colspan="6">
+                {% if search %}No requests match "{{ search }}".{% else %}No time-off requests found.{% endif %}
+            </td>
+        </tr>
+
+        {% endfor %}
+
+    </table>
+
+</div>
+
+<dialog id="timeOffModal" class="availability-dialog" aria-labelledby="timeOffTitle">
+    <h2 id="timeOffTitle">New Time-Off Request</h2>
+    <form id="timeOffForm" method="dialog">
+        <div class="form-group">
+            <label for="timeOffStart">Start Date</label>
+            <input id="timeOffStart" type="date" max="9999-12-30">
+        </div>
+        <div class="form-group">
+            <label for="timeOffEnd">End Date</label>
+            <input id="timeOffEnd" type="date" max="9999-12-30">
+        </div>
+        <p id="timeOffError" class="error-message" role="alert" hidden></p>
+        <div class="availability-modal-actions">
+            <button id="timeOffAction" type="submit">Close</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="overlapConfirmModal" class="availability-dialog" aria-labelledby="overlapTitle">
+    <h2 id="overlapTitle">Overlapping Time-Off Request</h2>
+    <p id="overlapMessage" style="margin-bottom: 15px;"></p>
+    <div class="availability-modal-actions">
+        <button id="overlapClose" type="button">OK</button>
+    </div>
+</dialog>
+
+<dialog id="reviewTimeOffModal" class="availability-dialog" aria-labelledby="reviewTimeOffTitle">
+    <h2 id="reviewTimeOffTitle">Review time-off request</h2>
+    <div class="availability-event-details">
+        <p><strong>Employee Name:</strong> <span id="reviewEmployee"></span></p>
+        <p><strong>Start Date:</strong> <span id="reviewStart"></span></p>
+        <p><strong>End Date:</strong> <span id="reviewEnd"></span></p>
+        <p><strong>Status:</strong> <span id="reviewStatusText"></span></p>
+    </div>
+    <p id="reviewError" class="error-message" role="alert" hidden></p>
+    <p id="reviewStatus" hidden></p>
+    <div class="availability-modal-actions">
+        <button id="reviewApprove" type="button" style="display:none;">Approve</button>
+        <button id="reviewDeny" type="button" style="display:none;">Deny</button>
+        <button id="reviewCancel" type="button" style="display:none;">Cancel</button>
+        <button id="reviewClose" type="button">Close</button>
+    </div>
+</dialog>
+
+<script>
+    const csrfToken = "{{ csrf_token() }}";
+    const reviewModal = document.getElementById('reviewTimeOffModal');
+    const reviewError = document.getElementById('reviewError');
+    const reviewStatus = document.getElementById('reviewStatus');
+    const reviewApprove = document.getElementById('reviewApprove');
+    const reviewDeny = document.getElementById('reviewDeny');
+    const reviewCancel = document.getElementById('reviewCancel');
+    const reviewClose = document.getElementById('reviewClose');
+    const timeOffRequestsUrl = {{ url_for("availability.get_time_off_requests")|tojson }};
+    const reviewUrl = {{ url_for("availability.review_time_off_request", request_id=0)|tojson }};
+    const currentUserId = {{ current_user.employee_id }};
+    const isManager = {{ 'true' if is_manager else 'false' }};
+    
+    let reviewRequestId = null;
+    let reviewBusy = false;
+    let selectedReviewStatus = null;
+    let reviewEmployeeId = null;
+
+    async function openTimeOffReview(requestId, rowElement) {
+        if (reviewBusy || reviewModal.open) return;
+        reviewBusy = true;
+        try {
+            const response = await fetch(timeOffRequestsUrl);
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error?.message || 'Unable to load time-off request.');
+            }
+            const request = result.requests.find(item => String(item.request_id) === String(requestId));
+            if (!request) {
+                throw new Error('Time-off request not found.');
+            }
+            reviewRequestId = request.request_id;
+            reviewEmployeeId = request.employee_id;
+            
+            // Find employee name from the row
+            const employeeCell = rowElement.querySelectorAll('td')[2];
+            const employeeName = employeeCell.textContent.trim();
+            document.getElementById('reviewEmployee').textContent = employeeName;
+            
+            document.getElementById('reviewStart').textContent = request.start_date;
+            document.getElementById('reviewEnd').textContent = request.end_date;
+            document.getElementById('reviewStatusText').textContent = request.status;
+            
+            reviewError.hidden = true;
+            selectedReviewStatus = null;
+            reviewStatus.hidden = true;
+            
+            // Show/hide buttons based on user role and request status
+            const isSelfRequest = currentUserId === reviewEmployeeId;
+            const isPending = request.status === 'Pending';
+            
+            reviewApprove.style.display = 'none';
+            reviewDeny.style.display = 'none';
+            reviewCancel.style.display = 'none';
+            
+            if (isSelfRequest && isPending) {
+                reviewCancel.style.display = 'block';
+            } else if (!isSelfRequest && isManager && isPending) {
+                reviewApprove.style.display = 'block';
+                reviewDeny.style.display = 'block';
+            }
+            
+            reviewClose.textContent = 'Close';
+            reviewModal.showModal();
+        } catch (error) {
+            console.error('Unable to load time-off request:', error);
+            alert(error.message || 'Unable to load time-off request.');
+        } finally {
+            reviewBusy = false;
+        }
+    }
+
+    reviewClose.addEventListener('click', async () => {
+        if (selectedReviewStatus) {
+            if (reviewBusy) return;
+            reviewBusy = true;
+            [reviewApprove, reviewDeny, reviewClose, reviewCancel].forEach(item => item.disabled = true);
+            try {
+                const response = await fetch(reviewUrl.replace(/0$/, String(reviewRequestId)), {
+                    method: 'PATCH',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: JSON.stringify({ status: selectedReviewStatus })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Unable to update time-off request.');
+                }
+                // Reload the page to show updated status
+                location.reload();
+            } catch (error) {
+                console.error('Unable to update time-off request:', error);
+                reviewError.textContent = error.message || 'Unable to update time-off request.';
+                reviewError.hidden = false;
+            } finally {
+                reviewBusy = false;
+                [reviewApprove, reviewDeny, reviewClose, reviewCancel].forEach(item => item.disabled = false);
+            }
+        } else {
+            reviewModal.close();
+        }
+    });
+
+    reviewModal.addEventListener('close', () => {
+        selectedReviewStatus = null;
+        reviewStatus.hidden = true;
+        reviewError.hidden = true;
+        reviewClose.textContent = 'Close';
+        [reviewApprove, reviewDeny, reviewCancel].forEach(item => item.disabled = false);
+    });
+
+    reviewModal.addEventListener('cancel', event => {
+        if (reviewBusy) event.preventDefault();
+    });
+
+    [reviewApprove, reviewDeny, reviewCancel].forEach(button => {
+        button.addEventListener('click', () => {
+            if (button === reviewApprove) {
+                selectedReviewStatus = 'Approved';
+            } else if (button === reviewDeny) {
+                selectedReviewStatus = 'Denied';
+            } else if (button === reviewCancel) {
+                selectedReviewStatus = 'Cancelled';
+            }
+            reviewStatus.textContent = `You selected: ${selectedReviewStatus}`;
+            reviewStatus.hidden = false;
+            reviewClose.textContent = 'Save';
+        });
+    });
+
+    // Time-off request modal logic
+    const timeOffModal = document.getElementById('timeOffModal');
+    const timeOffForm = document.getElementById('timeOffForm');
+    const timeOffStart = document.getElementById('timeOffStart');
+    const timeOffEnd = document.getElementById('timeOffEnd');
+    const timeOffAction = document.getElementById('timeOffAction');
+    const timeOffError = document.getElementById('timeOffError');
+    const newTimeOffButton = document.getElementById('newTimeOffButton');
+    const timeOffRanges = [];
+    let savingTimeOff = false;
+
+    function overlapsTimeOff(start, end) {
+        return timeOffRanges.some(range => start <= range.end && end >= range.start);
+    }
+
+    newTimeOffButton.addEventListener('click', () => {
+        timeOffForm.reset();
+        const now = new Date();
+        const today = [
+            now.getFullYear(),
+            String(now.getMonth() + 1).padStart(2, '0'),
+            String(now.getDate()).padStart(2, '0')
+        ].join('-');
+        timeOffStart.min = today;
+        timeOffEnd.min = today;
+        timeOffError.hidden = true;
+        timeOffAction.textContent = 'Close';
+        timeOffModal.showModal();
+    });
+
+    [timeOffStart, timeOffEnd].forEach(input => {
+        input.addEventListener('input', () => {
+            if (input.value && overlapsTimeOff(input.value, input.value)) {
+                input.value = '';
+                timeOffError.textContent = 'This date overlaps an existing time-off request.';
+                timeOffError.hidden = false;
+            } else if (timeOffStart.value && timeOffEnd.value &&
+                       overlapsTimeOff(timeOffStart.value, timeOffEnd.value)) {
+                timeOffError.textContent = 'These dates overlap an existing time-off request.';
+                timeOffError.hidden = false;
+            } else {
+                timeOffError.hidden = true;
+            }
+            timeOffAction.textContent = timeOffStart.value && timeOffEnd.value ? 'Save' : 'Close';
+        });
+    });
+
+    timeOffModal.addEventListener('cancel', event => {
+        if (savingTimeOff) event.preventDefault();
+    });
+
+    timeOffForm.addEventListener('submit', async event => {
+        if (!timeOffStart.value || !timeOffEnd.value) return;
+        event.preventDefault();
+        if (savingTimeOff) return;
+        if (timeOffEnd.value < timeOffStart.value) {
+            timeOffError.textContent = 'End Date must be on or after Start Date.';
+            timeOffError.hidden = false;
+            return;
+        }
+        if (overlapsTimeOff(timeOffStart.value, timeOffEnd.value)) {
+            timeOffError.textContent = 'These dates overlap an existing time-off request.';
+            timeOffError.hidden = false;
+            return;
+        }
+
+        const startDate = timeOffStart.value;
+        const endDate = timeOffEnd.value;
+        savingTimeOff = true;
+        timeOffAction.disabled = true;
+        timeOffStart.disabled = true;
+        timeOffEnd.disabled = true;
+        try {
+            const response = await fetch('/api/time-off-requests', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify({ start_date: startDate, end_date: endDate })
+            });
+            const result = await response.json();
+            console.log('Response status:', response.status);
+            console.log('Response result:', result);
+            
+            if (!response.ok || result.status !== 'success') {
+                const errorMsg = result.error?.message || result.message || 'Failed to create time-off request.';
+                throw new Error(errorMsg);
+            }
+            timeOffRanges.push({ start: startDate, end: endDate });
+            timeOffModal.close();
+            location.reload();
+        } catch (error) {
+            console.error('Unable to create time-off request:', error);
+            const errorMsg = error.message || 'Failed to create time-off request.';
+            console.log('Error message:', errorMsg);
+            
+            if (errorMsg.toLowerCase().includes('overlap') || errorMsg.toLowerCase().includes('conflict')) {
+                timeOffModal.close();
+                document.getElementById('overlapMessage').textContent = errorMsg;
+                document.getElementById('overlapConfirmModal').showModal();
+            } else {
+                timeOffError.textContent = errorMsg;
+                timeOffError.hidden = false;
+            }
+        } finally {
+            savingTimeOff = false;
+            timeOffAction.disabled = false;
+            timeOffStart.disabled = false;
+            timeOffEnd.disabled = false;
+        }
+    });
+
+    // Overlap confirmation modal handlers
+    const overlapConfirmModal = document.getElementById('overlapConfirmModal');
+    const overlapClose = document.getElementById('overlapClose');
+
+    overlapClose.addEventListener('click', () => {
+        overlapConfirmModal.close();
+        timeOffModal.showModal();
+    });
+
+    function filterTable() {
+        const searchInput = document.getElementById('searchInput').value.toLowerCase();
+        const startDateFilter = document.getElementById('startDateFilter').value;
+        const endDateFilter = document.getElementById('endDateFilter').value;
+        const showCancelledCheckbox = document.querySelector('input[name="show_cancelled"]');
+        const showCancelled = showCancelledCheckbox ? showCancelledCheckbox.checked : false;
+        const onlyFutureCheckbox = document.getElementById('onlyFutureCheckbox');
+        const onlyFuture = onlyFutureCheckbox ? onlyFutureCheckbox.checked : false;
+        
+        // Toggle Clear button visibility
+        const clearButton = document.getElementById('clearButton');
+        const hasFilters = searchInput || startDateFilter || endDateFilter || showCancelled || onlyFuture;
+        if (clearButton) {
+            clearButton.style.display = hasFilters ? 'inline' : 'none';
+        }
+
+        const table = document.querySelector('table');
+        const rows = table.querySelectorAll('tr');
+        
+        // Get today's date for "Only future" filter
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayString = today.toISOString().split('T')[0];
+
+        rows.forEach((row, index) => {
+            // Skip header row
+            if (index === 0) return;
+
+            const cells = row.querySelectorAll('td');
+            if (cells.length === 0) return; // Skip non-data rows
+
+            const employeeId = cells[1] ? cells[1].textContent.trim() : '';
+            const employeeName = cells[2] ? cells[2].textContent.toLowerCase() : '';
+            const startDate = cells[3] ? cells[3].textContent.trim() : '';
+            const endDate = cells[4] ? cells[4].textContent.trim() : '';
+            const status = cells[5] ? cells[5].textContent.toLowerCase() : '';
+
+            let matches = true;
+
+            // Filter by search term
+            if (searchInput) {
+                let searchMatches = false;
+                // Search by "ID: #" format
+                if (searchInput.startsWith('id:')) {
+                    const idSearch = searchInput.replace('id:', '').trim();
+                    searchMatches = employeeId.includes(idSearch);
+                } 
+                // Search by status
+                else if (['pending', 'approved', 'denied', 'cancelled'].some(s => searchInput.includes(s))) {
+                    searchMatches = status.includes(searchInput);
+                } 
+                // Search by name or ID (default)
+                else {
+                    searchMatches = employeeId.includes(searchInput) || employeeName.includes(searchInput);
+                }
+                matches = matches && searchMatches;
+            }
+
+            // Filter by date range
+            if (startDateFilter && startDate) {
+                matches = matches && startDate >= startDateFilter;
+            }
+            if (endDateFilter && endDate) {
+                matches = matches && endDate <= endDateFilter;
+            }
+
+            // Filter by cancelled status
+            if (!showCancelled && status.includes('cancelled')) {
+                matches = false;
+            }
+
+            // Filter by "Only future" - show requests where start date or end date is on or after today
+            if (onlyFuture) {
+                matches = matches && (startDate >= todayString || endDate >= todayString);
+            }
+
+            row.style.display = matches ? '' : 'none';
+        });
+    }
+
+    // Sort table by employee ID on page load
+    function sortTableByEmployeeId() {
+        const table = document.querySelector('table');
+        const tbody = Array.from(table.querySelectorAll('tr')).slice(1); // Skip header
+        
+        // Sort rows by employee ID (column 1)
+        tbody.sort((a, b) => {
+            const aId = parseInt(a.querySelectorAll('td')[1]?.textContent.trim()) || 0;
+            const bId = parseInt(b.querySelectorAll('td')[1]?.textContent.trim()) || 0;
+            return aId - bId;
+        });
+        
+        // Re-append sorted rows
+        tbody.forEach(row => table.appendChild(row));
+    }
+
+    // Sort on page load
+    document.addEventListener('DOMContentLoaded', sortTableByEmployeeId);
+</script>
+{% endblock %}

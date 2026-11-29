@@ -188,28 +188,29 @@ def check_csrf():
 @availability_bp.route('/availability', methods=["GET"])
 @login_required
 def availability_selector():
-    """Show employee selector for managers/admins, or redirect employees to their own availability."""
-    # Redirect employees to their own availability page
-    if current_user.system_role_id == 1:
-        return redirect(url_for("availability.availability_detail",
-                                employee_id=current_user.employee_id))
-    conn = get_db_connection()
-    try:
-        with _build_availability_service(conn) as service:
-            try:
-                # List employees that the current user can select for availability management
-                selectable_employees = service.get_selectable_employees(current_user)
-            except (NotFoundError, ValidationError) as e:
-                return f"Error retrieving employees: {str(e)}", 400
+    """Show employee selector for everyone."""
+    is_manager = _is_manager()
+    selectable_employees = []
+    
+    if is_manager:
+        conn = get_db_connection()
+        try:
+            with _build_availability_service(conn) as service:
+                try:
+                    # List employees that the current user can select for availability management
+                    selectable_employees = service.get_selectable_employees(current_user)
+                except (NotFoundError, ValidationError) as e:
+                    return f"Error retrieving employees: {str(e)}", 400
+        except (AttributeError, KeyError, TypeError) as e:
+            return f"An error occurred: {str(e)}", 400
+        except Exception as e:
+            return f"An unexpected error occurred: {str(e)}", 500
 
-            return render_template(
-                'avail_select.html',
-                employees=selectable_employees,
-            )
-    except (AttributeError, KeyError, TypeError) as e:
-        return f"An error occurred: {str(e)}", 400
-    except Exception as e:
-        return f"An unexpected error occurred: {str(e)}", 500
+    return render_template(
+        'availability_select.html',
+        employees=selectable_employees,
+        is_manager=is_manager,
+    )
 
 @availability_bp.route('/availability/<int:employee_id>', methods=["GET", "POST"])
 @login_required
@@ -258,10 +259,11 @@ def availability_detail(employee_id):
                 return f"Error retrieving availability: {str(e)}", 400
             
             can_review = current_user.system_role_id in (2, 3) and employee_id != current_user.employee_id
+            can_cancel = employee_id == current_user.employee_id
             pending_ids = {time_off.request_id for time_off in time_off_objects if time_off.status == "Pending"}
             calendar_background_events = [
                 {**segment, "reviewRequestId": event["id"]}
-                if can_review and event["id"] in pending_ids else segment
+                if (can_review or can_cancel) and event["id"] in pending_ids else segment
                 for event in background_events
                 for segment in service.split_background_event(event)
             ]
@@ -287,6 +289,58 @@ def availability_detail(employee_id):
         if request.is_json or request.method == "POST":
             return _api_error(500, "INTERNAL_ERROR", f"An unexpected error occurred: {str(e)}")
         return f"An unexpected error occurred: {str(e)}", 500
+
+@availability_bp.route('/time-off-all')
+@login_required
+def time_off_all():
+    conn = get_db_connection()
+    try:
+        show_cancelled = request.args.get('show_cancelled') == '1'
+        search = request.args.get('search', '').strip()
+        
+        with _build_availability_service(conn) as service:
+            if current_user.system_role_id == 1:
+                try:
+                    time_off_data = service.get_time_off_by_employee(current_user.employee_id)
+                except (ValidationError, NotFoundError) as error:
+                    time_off_data = []
+            else:
+                try:
+                    time_off_data = service.get_allowed_time_off_requests(current_user)
+                except (ValidationError, NotFoundError) as error:
+                    time_off_data = []
+            
+            # Filter by cancelled status if checkbox is checked
+            if not show_cancelled:
+                time_off_data = [r for r in time_off_data if r.status != 'Cancelled']
+            
+            # Apply search filter
+            if search:
+                search_lower = search.lower()
+                employees = service.employee_service.list_employees()
+                employee_names = {emp.employee_id: f"{emp.first_name} {emp.last_name}".lower() for emp in employees}
+                
+                time_off_data = [
+                    r for r in time_off_data
+                    if search_lower in str(r.employee_id).lower()
+                    or search_lower in employee_names.get(r.employee_id, '').lower()
+                    or search_lower in r.status.lower()
+                    or search_lower in r.start_date.lower()
+                    or search_lower in r.end_date.lower()
+                ]
+            else:
+                employees = service.employee_service.list_employees()
+            
+            # Sort by request ID
+            time_off_data = sorted(time_off_data, key=lambda x: x.request_id)
+            
+            is_manager = _is_manager()
+            
+            return render_template('time_off_all.html', time_off_data=time_off_data, employees=employees, is_manager=is_manager, show_cancelled=show_cancelled, search=search)
+    except Exception as e:
+        return f"An error occurred: {str(e)}", 500
+    finally:
+        conn.close()
 
 # ==========================================
 # API Routes
@@ -542,7 +596,6 @@ def get_time_off_requests():
 
 @availability_bp.route('/api/time-off-requests/<int:request_id>', methods=["PATCH"])
 @login_required
-@manager_required
 def review_time_off_request(request_id):
     conn = get_db_connection()
     try:
@@ -566,15 +619,13 @@ def review_time_off_request(request_id):
             employee_id = time_off.employee_id
             if employee_id is None:
                 return _api_error(500, "INTERNAL_ERROR", "Employee ID is required")
-            if employee_id == current_user.employee_id:
-                return _api_error(403, "FORBIDDEN", "Cannot review your own requests")
 
             try:
                 employee = service.employee_service.get_employee(employee_id)
             except NotFoundError:
                 return _api_error(404, "NOT_FOUND", "Employee not found")
             
-            if not service.user_can_access_employee(current_user, employee, inclusive=False):
+            if not service.user_can_access_employee(current_user, employee, inclusive=True):
                 return _api_error(403, "FORBIDDEN", "You do not have permission to review this request")
 
             if time_off.status != "Pending":
@@ -585,8 +636,30 @@ def review_time_off_request(request_id):
             except ValidationError as error:
                 return _api_error(400, "VALIDATION_ERROR", str(error))
 
+            # Determine if user is the employee or a manager
+            is_self_request = employee_id == current_user.employee_id
+            is_manager = _is_manager()
+            requested_status = data.get("status")
+
+            # Authorization checks
+            if is_self_request:
+                # Employees can only cancel their own requests
+                if requested_status != "Cancelled":
+                    return _api_error(403, "FORBIDDEN", "Employees can only cancel their own requests")
+            else:
+                # Managers can approve or deny others' requests
+                if not is_manager:
+                    return _api_error(403, "FORBIDDEN", "You do not have permission to review this request")
+                if not service.user_can_access_employee(current_user, employee, inclusive=False):
+                    return _api_error(403, "FORBIDDEN", "You do not have permission to review this request")
+                if requested_status == "Cancelled":
+                    return _api_error(403, "FORBIDDEN", "Only the employee can cancel their own requests")
+
+            if time_off.status != "Pending":
+                return _api_error(409, "CONFLICT", "Time-off request is no longer pending")
+
             try:
-                time_off_obj = service.decide_time_off(request_id, data.get("status"))
+                time_off_obj = service.decide_time_off(request_id, requested_status)
                 if not time_off_obj:
                     return _api_error(404, "NOT_FOUND", "No pending time-off request found to update")
             except ValidationError as error:

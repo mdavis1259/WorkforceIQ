@@ -256,20 +256,30 @@
 </dialog>
 {% endif %}
 
-{% if can_review %}
+{% if can_review or employee.employee_id == current_user.employee_id %}
 <dialog id="reviewTimeOffModal" class="availability-dialog" aria-labelledby="reviewTimeOffTitle">
     <h2 id="reviewTimeOffTitle">Review time-off request</h2>
     <div class="availability-event-details">
         <p><strong>Employee Name:</strong> <span id="reviewEmployee">{{ employee.first_name }} {{ employee.last_name }}</span></p>
         <p><strong>Start Date:</strong> <span id="reviewStart"></span></p>
         <p><strong>End Date:</strong> <span id="reviewEnd"></span></p>
+        {% if employee.employee_id != current_user.employee_id %}
         <p>Approve?</p>
+        {% endif %}
+        {% if employee.employee_id == current_user.employee_id %}
+        <p><strong>Status:</strong> <span id="reviewStatusText"></span></p>
+        {% endif %}
     </div>
     <p id="reviewError" class="error-message" role="alert" hidden></p>
     <p id="reviewStatus" hidden></p>
     <div class="availability-modal-actions">
+        {% if employee.employee_id != current_user.employee_id %}
         <button id="reviewApprove" type="button">Approve</button>
         <button id="reviewDeny" type="button">Deny</button>
+        {% endif %}
+        {% if employee.employee_id == current_user.employee_id %}
+        <button id="reviewCancel" type="button">Cancel</button>
+        {% endif %}
         <button id="reviewClose" type="button">Close</button>
     </div>
 </dialog>
@@ -291,7 +301,7 @@
 
     const approvedDays = new Set({{ approved_days|tojson }});
 
-    {% if can_review %}
+    {% if can_review or employee.employee_id == current_user.employee_id %}
     const reviewModal = document.getElementById('reviewTimeOffModal');
     const reviewError = document.getElementById('reviewError');
     const reviewStatus = document.getElementById('reviewStatus');
@@ -320,7 +330,10 @@
             reviewRequestId = request.request_id;
             document.getElementById('reviewStart').textContent = request.start_date;
             document.getElementById('reviewEnd').textContent = request.end_date;
+            document.getElementById('reviewStatusText').textContent = request.status;
             reviewError.hidden = true;
+            selectedReviewStatus = null;
+            reviewStatus.hidden = true;
             reviewModal.showModal();
         } catch (error) {
             console.error('Unable to load time-off request:', error);
@@ -334,7 +347,9 @@
         if (selectedReviewStatus) {
             if (reviewBusy) return;
             reviewBusy = true;
-            [reviewApprove, reviewDeny, reviewClose].forEach(item => item.disabled = true);
+            [reviewApprove, reviewDeny, reviewClose].filter(Boolean).forEach(item => item.disabled = true);
+            const reviewCancel = document.getElementById('reviewCancel');
+            if (reviewCancel) reviewCancel.disabled = true;
             try {
                 const response = await fetch(reviewUrl.replace(/0$/, String(reviewRequestId)), {
                     method: 'PATCH',
@@ -370,25 +385,50 @@
                 reviewError.hidden = false;
             } finally {
                 reviewBusy = false;
-                [reviewApprove, reviewDeny, reviewClose].forEach(item => item.disabled = false);
+                [reviewApprove, reviewDeny, reviewClose].filter(Boolean).forEach(item => item.disabled = false);
+                const reviewCancel = document.getElementById('reviewCancel');
+                if (reviewCancel) reviewCancel.disabled = false;
             }
         } else {
             reviewModal.close();
         }
     });
 
+    reviewModal.addEventListener('close', () => {
+        selectedReviewStatus = null;
+        reviewStatus.hidden = true;
+        reviewError.hidden = true;
+        reviewClose.textContent = 'Close';
+        if (reviewApprove) reviewApprove.disabled = false;
+        if (reviewDeny) reviewDeny.disabled = false;
+        const reviewCancel = document.getElementById('reviewCancel');
+        if (reviewCancel) reviewCancel.disabled = false;
+    });
+
     reviewModal.addEventListener('cancel', event => {
         if (reviewBusy) event.preventDefault();
     });
 
-    [reviewApprove, reviewDeny].forEach(button => {
-        button.addEventListener('click', () => {
-            selectedReviewStatus = button === reviewApprove ? 'Approved' : 'Denied';
-            reviewStatus.textContent = `You selected: ${selectedReviewStatus}`;
+    if (reviewApprove && reviewDeny) {
+        [reviewApprove, reviewDeny].forEach(button => {
+            button.addEventListener('click', () => {
+                selectedReviewStatus = button === reviewApprove ? 'Approved' : 'Denied';
+                reviewStatus.textContent = `You selected: ${selectedReviewStatus}`;
+                reviewStatus.hidden = false;
+                reviewClose.textContent = 'Save';
+            });
+        });
+    }
+
+    const reviewCancel = document.getElementById('reviewCancel');
+    if (reviewCancel) {
+        reviewCancel.addEventListener('click', () => {
+            selectedReviewStatus = 'Cancelled';
+            reviewStatus.textContent = 'You selected: Cancelled';
             reviewStatus.hidden = false;
             reviewClose.textContent = 'Save';
         });
-    });
+    }
     {% endif %}
 
     {% if employee.employee_id == current_user.employee_id %}
@@ -593,7 +633,6 @@
             { events: {{ background|tojson }} }
         ],
         eventDidMount: info => {
-            {% if can_review %}
             if (info.event.display === 'background' && info.event.extendedProps.reviewRequestId) {
                 info.el.classList.add('time-off-review-background');
                 info.el.setAttribute('tabindex', '0');
@@ -607,17 +646,14 @@
                     }
                 });
             }
-            {% endif %}
         },
         eventClassNames: calendarEventClassNames,
         eventClick: info => {
             info.jsEvent.preventDefault();
-            {% if can_review %}
             if (info.event.extendedProps.reviewRequestId) {
                 openTimeOffReview(info.event.extendedProps.reviewRequestId);
                 return;
             }
-            {% endif %}
             if (info.event.display === 'background') return;
             if (info.event.start && isApprovedDay(info.event.start)) return;
 

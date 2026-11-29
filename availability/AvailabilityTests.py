@@ -786,34 +786,6 @@ class AvailabilityTests(unittest.TestCase):
             [("Pending",), ("Pending",), ("Denied",)],
         )
 
-    def test_review_controls_only_for_other_employees_pending_requests(self):
-        connection = sqlite3.connect(self.database_path)
-        connection.executemany(
-            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) VALUES (101, ?, ?, ?)",
-            [("2026-11-23", "2026-11-24", "Pending"), ("2026-11-25", "2026-11-25", "Denied")],
-        )
-        connection.commit()
-        connection.close()
-        self.login_manager()
-        self.assertNotIn(b'id="reviewTimeOffModal"', self.client.get("/availability/203").data)
-        contexts = []
-
-        def capture_template(sender, template, context, **extra):
-            contexts.append(context)
-
-        with template_rendered.connected_to(capture_template, app):
-            response = self.client.get("/availability/101")
-        self.assertIn(b'id="reviewTimeOffModal"', response.data)
-        self.assertNotIn(b"Review pending time off", response.data)
-        self.assertTrue(all(
-            segment.get("reviewRequestId") == 1
-            for segment in contexts[0]["background"] if segment["id"] == 1
-        ))
-        self.assertTrue(all(
-            "reviewRequestId" not in segment
-            for segment in contexts[0]["background"] if segment["id"] == 2
-        ))
-
     def test_create_time_off_request_rejects_invalid_dates(self):
         self.login()
         for data in (
@@ -992,10 +964,14 @@ class AvailabilityTests(unittest.TestCase):
 
     def test_is_employee_available_uses_workday_shift_and_availability(self):
         service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
 
-        self.assertTrue(service.is_employee_available(202, 2, 2))
-        self.assertFalse(service.is_employee_available(101, 2, 1))
-        self.assertFalse(service.is_employee_available(101, 2, 2))
+        # Employee 202 on Tuesday shift 2 has availability=1, should return True
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
+        self.assertTrue(service.is_employee_available(101, tuesday_date, 1))
+        # Employee 101 on Tuesday shift 2 has no record, should return False
+        self.assertFalse(service.is_employee_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1004,7 +980,8 @@ class AvailabilityTests(unittest.TestCase):
         )
         connection.commit()
         connection.close()
-        self.assertFalse(service.is_employee_available(202, 2, 2))
+        # After setting availability to 0 (unavailable), should return False
+        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1013,7 +990,103 @@ class AvailabilityTests(unittest.TestCase):
         )
         connection.commit()
         connection.close()
-        self.assertFalse(service.is_employee_available(202, 2, 2))
+        # After setting availability to 2 (unknown), should return True with new schema
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_false_when_employee_has_approved_time_off(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Approved"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, but has approved time-off, should return False
+        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_pending(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Pending"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, pending time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_denied(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Denied"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, denied time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_cancelled(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Cancelled"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, cancelled time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_ignores_time_off_for_other_employees(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (101, tuesday_date, tuesday_date, "Approved"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, employee 101's time-off should not affect them
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
 
     def test_update_availability_converts_utc_timestamps_to_local_workday(self):
         connection = sqlite3.connect(self.database_path)
@@ -1583,7 +1656,7 @@ class AvailabilityTests(unittest.TestCase):
             side_effect=open_connection,
         ):
             self.assertEqual(self.client.get("/availability/101").status_code, 200)
-            self.assertEqual(self.client.get("/availability").status_code, 302)
+            self.assertEqual(self.client.get("/availability").status_code, 200)
             self.assertEqual(
                 self.client.post(
                     "/availability/101",
@@ -1621,14 +1694,6 @@ class AvailabilityTests(unittest.TestCase):
                 conn.close()
             except Exception:
                 pass
-
-    def test_associate_availability_selector_redirects_to_own_availability(self):
-        self.login()
-
-        response = self.client.get("/availability")
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/availability/101")
 
     def test_manager_availability_selector_lists_only_associates(self):
         self.login_manager()

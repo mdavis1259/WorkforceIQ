@@ -291,7 +291,7 @@ class SchedulingService:
                 for employee in candidate_employees
                 if self.availability_service.is_employee_available(
                     employee["employee_id"],
-                    requirement["workday_id"],
+                    schedule_date,
                     requirement["shift_id"]
                 )
             ]

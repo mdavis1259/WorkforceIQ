@@ -1,3 +1,4 @@
+import datetime
 import os
 import sqlite3
 import tempfile
@@ -144,6 +145,15 @@ class SchedulingTests(unittest.TestCase):
                 schedule_date TEXT NOT NULL,
                 hours REAL NOT NULL
             );
+
+            CREATE TABLE TimeOffRequests(
+                request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                employee_id INTEGER NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Pending',
+                FOREIGN KEY (employee_id) REFERENCES Employees(employee_id)
+            );
             """
         )
 
@@ -234,7 +244,7 @@ class SchedulingTests(unittest.TestCase):
                 service.availability_service.employee_service,
                 service.employee_service,
             )
-            self.assertTrue(service.availability_service.is_employee_available(101, 1, 1))
+            self.assertTrue(service.availability_service.is_employee_available(101, "2026-11-09", 1))
         finally:
             conn.close()
 
@@ -997,6 +1007,42 @@ class SchedulingTests(unittest.TestCase):
                 for assignment in assignments
             )
         )
+        
+    def test_time_off_prevents_scheduling_on_approved_dates(self):
+
+        service, conn = self.get_service()
+
+        try:
+            conn.execute("""
+                INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status)
+                VALUES (?, ?, ?, ?)
+            """, (101, "2026-11-09", "2026-11-13", "Approved"))
+            conn.commit()
+
+            service.create_staffing_requirement(
+                1,
+                1,
+                1,
+                1
+            )
+
+            schedule, _ = service.generate_week(
+                "2026-11-09"
+            )
+
+            assignments = service.get_assignments(
+                schedule["schedule_id"]
+            )
+
+        finally:
+            conn.close()
+
+        self.assertEqual(
+            len(assignments),
+            0
+        )
+    
+    
 
 if __name__ == "__main__":
     unittest.main()
