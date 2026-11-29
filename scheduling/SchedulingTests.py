@@ -498,7 +498,7 @@ class SchedulingTests(unittest.TestCase):
             [("2026-11-09",)]
         )
 
-    def test_get_schedule_returns_schedule(self):
+    def test_get_week_returns_schedule(self):
 
         service, conn = self.get_service()
 
@@ -506,7 +506,7 @@ class SchedulingTests(unittest.TestCase):
 
             service.create_schedule("2026-11-09")
 
-            schedule = service.get_schedule("2026-11-09")
+            schedule = service.get_week("2026-11-09")
         
         finally:
             conn.close()
