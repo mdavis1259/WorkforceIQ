@@ -28,12 +28,16 @@ class SchedulingRepository:
         cursor = self.conn.cursor()
 
         cursor.execute("""
-            SELECT *
-            FROM StaffingRequirements
+            SELECT
+                sr.*,
+                r.role_name
+            FROM StaffingRequirements sr
+            JOIN Roles r
+                ON sr.role_id = r.role_id
             ORDER BY
-                workday_id,
-                shift_id,
-                role_id
+                sr.workday_id,
+                sr.shift_id,
+                sr.role_id
         """)
         return [
             StaffingRequirement(
@@ -41,6 +45,7 @@ class SchedulingRepository:
                 workday_id=row["workday_id"],
                 shift_id=row["shift_id"],
                 role_id=row["role_id"],
+                role_name=row["role_name"],
                 required_count=row["required_count"]
             )
             for row in cursor.fetchall()
@@ -51,14 +56,18 @@ class SchedulingRepository:
             cursor = self.conn.cursor()
     
             cursor.execute("""
-                SELECT *
-                FROM StaffingRequirements
-                WHERE workday_id = ?
-                AND shift_id = ?
+                SELECT
+                    sr.*,
+                    r.role_name
+                FROM StaffingRequirements sr
+                JOIN Roles r
+                    ON sr.role_id = r.role_id
+                WHERE sr.workday_id = ?
+                AND sr.shift_id = ?
                 ORDER BY
-                    workday_id,
-                    shift_id,
-                    role_id
+                    sr.workday_id,
+                    sr.shift_id,
+                    sr.role_id
             """, (workday_id, shift_id))
             return [
                 StaffingRequirement(
@@ -66,6 +75,7 @@ class SchedulingRepository:
                     workday_id=row["workday_id"],
                     shift_id=row["shift_id"],
                     role_id=row["role_id"],
+                    role_name=row["role_name"],
                     required_count=row["required_count"]
                 )
                 for row in cursor.fetchall()
@@ -78,10 +88,14 @@ class SchedulingRepository:
         cursor = self.conn.cursor()
 
         cursor.execute("""
-            SELECT *
-            FROM StaffingRequirements
+            SELECT
+                sr.*,
+                r.role_name
+            FROM StaffingRequirements sr
+            JOIN Roles r
+                ON sr.role_id = r.role_id
             WHERE requirement_id = ?
-        """, ( requirement_id,))
+        """, (requirement_id,))
 
         row = cursor.fetchone()
 
@@ -93,6 +107,7 @@ class SchedulingRepository:
             workday_id=row["workday_id"],
             shift_id=row["shift_id"],
             role_id=row["role_id"],
+            role_name=row["role_name"],
             required_count=row["required_count"]
         )
 
@@ -267,7 +282,9 @@ class SchedulingRepository:
         self,
         schedule_id,
         employee_id,
+        employee_name,
         role_id,
+        role_name,
         shift_id,
         schedule_date,
         hours
@@ -278,16 +295,20 @@ class SchedulingRepository:
             INSERT INTO ShiftAssignments(
                 schedule_id,
                 employee_id,
+                employee_name,
                 role_id,
+                role_name,
                 shift_id,
                 schedule_date,
                 hours
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             schedule_id,
             employee_id,
+            employee_name,
             role_id,
+            role_name,
             shift_id,
             schedule_date,
             hours
@@ -310,7 +331,9 @@ class SchedulingRepository:
                 assignment_id=row["assignment_id"],
                 schedule_id=row["schedule_id"],
                 employee_id=row["employee_id"],
+                employee_name=f"row{['first_name']} {['last_name']}",
                 role_id=row["role_id"],
+                role_name=row["role_name"],
                 shift_id=row["shift_id"],
                 schedule_date=row["schedule_date"],
                 hours=row["hours"]
@@ -319,13 +342,21 @@ class SchedulingRepository:
         ]
     
 
-    def get_shift_assignments_for_shift(self, schedule_id, schedule_date, shift_id):
+    def get_assignments_for_shift(self, schedule_id, schedule_date, shift_id):
         
         cursor = self.conn.cursor()
 
         cursor.execute("""
-            SELECT *
-            FROM ShiftAssignments
+            SELECT
+                sa.*,
+                e.first_name,
+                e.last_name,
+                r.role_name
+            FROM ShiftAssignments sa
+            JOIN Employees e
+                ON sa.employee_id = e.employee_id
+            JOIN Roles r
+                ON sa.role_id = r.role_id
             WHERE schedule_id = ?
             AND schedule_date = ?
             AND shift_id = ?
@@ -334,9 +365,13 @@ class SchedulingRepository:
         return [
             ShiftAssignment(
                 assignment_id=row["assignment_id"],
+                schedule_id=row["schedule_id"],
                 employee_id=row["employee_id"],
+                employee_name=f"{row['first_name']} {row['last_name']}",
                 role_id=row["role_id"],
-                workday_id=row["workday_id"],
+                role_name=row["role_name"],
+                shift_id=row["shift_id"],
+                schedule_date=row["schedule_date"],
                 hours=row["hours"]
             )
             for row in cursor.fetchall()
@@ -355,7 +390,20 @@ class SchedulingRepository:
 
         self.conn.commit()
 
-    def delete_shift_assignment(self, assignment_id):
+    def delete_shift_assignments(self, schedule_id, shift_id, schedule_date):
+        
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+            DELETE FROM ShiftAssignments
+            WHERE schedule_id = ?
+            AND shift_id = ?
+            AND schedule_date = ?
+        """, (schedule_id, shift_id, schedule_date,))
+
+        self.conn.commit()
+
+    def delete_shift_assignment_by_id(self, assignment_id):
 
         cursor = self.conn.cursor()
 

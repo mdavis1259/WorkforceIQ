@@ -6,6 +6,7 @@ class StaffingRequirement:
     workday_id: int = None
     shift_id: int = None
     role_id: int = None
+    role_name: str = ""
     required_count: int = 0
 
     def __getitem__(self, key):

@@ -138,7 +138,9 @@ class SchedulingTests(unittest.TestCase):
 
                 schedule_id INTEGER NOT NULL,
                 employee_id INTEGER NOT NULL,
+                employee_name TEXT,
                 role_id INTEGER NOT NULL,
+                role_name TEXT,
                 shift_id INTEGER NOT NULL,
 
                 schedule_date TEXT NOT NULL,

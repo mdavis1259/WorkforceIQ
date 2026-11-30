@@ -5,7 +5,9 @@ class ShiftAssignment:
     assignment_id: int = None
     schedule_id: int = None
     employee_id: int = None
+    employee_name: str = ""
     role_id: int = None
+    role_name: str = ""
     shift_id: int = None
     schedule_date: str = ""
     hours: float = 0

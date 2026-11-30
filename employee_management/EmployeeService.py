@@ -76,6 +76,9 @@ class EmployeeService:
     def list_roles(self):
         return self.repository.list_roles()
 
+    def get_role_name_by_role_id(self, role_id):
+        return self.repository.get_role_name_by_role_id(role_id)
+
     def list_qualifications(self):
         return self.repository.list_qualifications()
 

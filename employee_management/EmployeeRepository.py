@@ -134,6 +134,13 @@ class EmployeeRepository:
         )
         return _rows(cursor)
 
+    def get_role_name_by_role_id(self, role_id):
+        cursor = self.conn.execute(
+            "SELECT role_name FROM roles WHERE role_id = ?", (role_id,)
+        )
+        row = cursor.fetchone()
+        return row["role_name"] if row is not None else None
+
     def get_system_role_id(self, role_id):
         cursor = self.conn.execute(
             "SELECT system_role_id FROM Roles WHERE role_id = ?", (role_id,)

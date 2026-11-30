@@ -11,7 +11,7 @@ import uuid
 import secrets
 import hmac
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import (date, datetime, timedelta)
 from flask_login import (login_required, current_user)
 from functools import wraps
 from database.connection import get_db_connection
@@ -183,7 +183,7 @@ def generate_schedule():
 
         schedule, summary = service.generate_week(week_start)
 
-        assignments = service.get_assignments(schedule["schedule_id"])
+        assignments = service.get_shift_assignments(schedule["schedule_id"])
 
         return render_template(
             "schedule.html", 
@@ -235,18 +235,18 @@ def schedule_workbench():
             forecast_summary = service.forecasting_service.get_forecast_summary(week_start, week_end)
             forecast_status = forecast_summary["status"]
 
-            schedule = service.get_schedule(week_start)
+            schedule = service.get_week(week_start)
 
             if schedule:
 
-                assignments = service.get_assignments(schedule["schedule_id"])
+                assignments = service.get_shift_assignments(schedule["schedule_id"])
         return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today)
     
     finally:
         if conn:
             conn.close()
 
-# Get the schedule for a week2
+# Get the schedule for a week
 @scheduling_bp.route("/api/schedules", methods=["GET"])
 @login_required
 def get_week():
@@ -277,6 +277,25 @@ def get_week():
     finally:
         conn.close()
 
+# Save all assignments on a single shift
+@scheduling_bp.route("/api/schedules/shifts/<int:shift_id>/assignments", methods=["POST"])
+@login_required
+@manager_required
+def save_shift_assignments(shift_id):
+
+    service, conn = _build_scheduling_service()
+
+    try:
+
+        payload = request.get_json()
+
+        result = service.save_shift_assignments(shift_id, payload)
+
+        return jsonify(result)
+    finally:
+        conn.close()
+
+
 # Add an assignment to a draft
 @scheduling_bp.route("/api/schedules/assignments", methods=["POST"])
 @login_required
@@ -288,7 +307,7 @@ def add_assignment():
     try:
         payload = request.get_json()
 
-        assignment = service.add_assignment(payload)
+        assignment = service.create_shift_assignment(payload)
     
         return jsonify(asdict(assignment)), 201
         
@@ -306,7 +325,7 @@ def update_assignment(assignment_id):
     try:
         payload = request.get_json()
 
-        assignment = service.update_assignment(assignment_id, payload)
+        assignment = service.update_shift_assignment(assignment_id, payload)
 
         if assignment is None:
             return api_error(
@@ -330,7 +349,7 @@ def remove_assignment(assignment_id):
 
     try:
 
-        service.remove_assignment(assignment_id)
+        service.remove_shift_assignment(assignment_id)
 
         return "", 204
     
@@ -564,9 +583,9 @@ def get_shift_details(shift_id):
 
         schedule_id = request.args.get("schedule_id", type=int)
 
-        workday_id = request.args.get("workday_id", type=int)
+        schedule_date = date.fromisoformat(request.args.get("schedule_date"))
 
-        schedule_date = request.args.get("schedule_date")
+        workday_id = schedule_date.isoweekday()
 
         details = service.get_shift_details(schedule_id, shift_id, schedule_date, workday_id)
 
