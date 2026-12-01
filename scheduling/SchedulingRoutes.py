@@ -164,9 +164,14 @@ def generate_week():
     try:
         payload = request.get_json()
     
-        result = service.generate_week(payload)
+        week_start = payload["week_start"]
+
+        schedule, summary = service.generate_week(week_start)
     
-        return jsonify(result), 201
+        return jsonify({
+            "schedule_id": schedule.schedule_id,
+            "summary": summary
+        })
     
     finally:
         conn.close()
@@ -195,6 +200,23 @@ def generate_schedule():
     finally:
         if conn:
             conn.close()
+
+@scheduling_bp.route("/api/schedules/events", methods=["GET"])
+@login_required
+def get_schedule_events():
+
+    schedule_id = request.args.get("schedule_id", type=int)
+
+    service, conn = _build_scheduling_service()
+
+    try:
+
+        events = service.get_schedule_events(schedule_id)
+
+        return jsonify(events)
+    
+    finally:
+        conn.close()
 
 @scheduling_bp.route("/schedule")
 @login_required

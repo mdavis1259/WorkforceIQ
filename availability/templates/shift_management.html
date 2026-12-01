@@ -477,10 +477,10 @@
                 <input
                     type="checkbox"
                     name="workday_ids"
-                    value="{{ day.workday_id }}"
+                    value="{{ day }}"
                 >
 
-                {{ day.day_name }}
+                {{ day }}
 
             </label>
 
@@ -520,7 +520,7 @@
 
             <td>{{ requirement.shift_name }}</td>
 
-            <td>{{ requirement.workdays.replace(',', ', ') }}</td>
+            <td>{{ requirement.workday_id }}</td>
 
             <td>{{ requirement.role_name }}</td>
 

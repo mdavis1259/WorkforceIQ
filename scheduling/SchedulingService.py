@@ -213,15 +213,6 @@ class SchedulingService:
 
         shift_name = self.availability_service.get_shift_name_by_id(shift_id)
 
-        print("AVAILABLE:")
-        print(available_employees)
-
-        print("ASSIGNMENTS:")
-        print(assignments)
-
-        print("REQUIREMENTS:")
-        print(requirements)
-
         return {
             "schedule_id": schedule_id,
             "shift_id": shift_id,
@@ -257,6 +248,49 @@ class SchedulingService:
                 for a in assignments
             ]
         }
+
+    def get_schedule_events(self, schedule_id):
+
+        assignments = self.scheduling_repository.get_shift_assignments(schedule_id)
+
+        grouped = {}
+
+        for assignment in assignments:
+
+            key = (assignment.schedule_date, assignment.shift_id)
+
+            grouped.setdefault(key, []).append(assignment)
+
+        events = []
+
+        for (schedule_date, shift_id), shift_assignments in grouped.items():
+
+            shift = self.availability_service.get_shift_by_id(shift_id)
+
+            assigned_count = len(shift_assignments)
+
+            events.append({
+                "id": shift_id,
+                "title": (
+                    f"{shift.shift_name}: "
+                    f"({assigned_count})"
+                ),
+                "start": (
+                    f"{schedule_date}"
+                    f"T{shift.start_time}"
+                ),
+                "end": (
+                    f"{schedule_date}"
+                    f"T{shift.end_time}"
+                ),
+                "extendedProps": {
+                    "scheduleId": schedule_id,
+                    "shiftId": shift_id,
+                    "scheduleDate": schedule_date
+                }
+            })
+
+        return events
 
     # ==========================================
     # STAFFING REQUIREMENTS
@@ -549,3 +583,30 @@ class SchedulingService:
         schedule_id
     ):
         return self.scheduling_repository.get_shift_assignments(schedule_id)
+
+    def get_shift_management_data(self):
+
+        requirements = self.scheduling_repository.get_staffing_requirements()
+
+        display_requirements = []
+
+        for requirement in requirements:
+
+            shift = self.availability_service.get_shift_by_id(requirement.shift_id)
+            workday_name = self.availability_service.get_workday_by_id(requirement.workday_id)
+
+            display_requirements.append({
+                "requirement_id": requirement.requirement_id,
+                "shift_name": shift.shift_name,
+                "workday_name": workday_name,
+                "role_name": requirement.role_name,
+                "required_count": requirement.required_count
+            })
+
+        return {
+            "workdays": self.availability_service.list_workdays(),
+            "shifts": self.availability_service.get_shifts(),
+            "roles": self.employee_service.list_roles(),
+            "requirements": display_requirements
+            
+        }

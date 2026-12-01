@@ -644,8 +644,23 @@ class AvailabilityService:
     def get_shift_name_by_id(self,shift_id):
         return self.availability_repository.get_shift_name(shift_id)
 
+    def get_shift_by_id(self, shift_id):
+        return self.availability_repository.get_shift_by_id(shift_id)
+
     def create_shift(self, shift_name, start_time, end_time):
         if not shift_name:
             raise ValidationError("Shift name is required.")
         
         return self.availability_repository.create_shift(shift_name, start_time, end_time)
+
+    def list_workdays(self):
+        return self.availability_repository.get_workdays()
+
+    def get_workday_by_id(self, workday_id):
+        return self.availability_repository.get_workday_by_id(workday_id)
+
+    def get_active_workdays(self):
+        return self.availability_repository.get_active_workdays()
+
+    def get_shifts(self):
+        return self.availability_repository.get_active_shifts()

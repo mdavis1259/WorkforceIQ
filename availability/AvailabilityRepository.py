@@ -243,6 +243,15 @@ class AvailabilityRepository:
         row = cursor.fetchone()
         return self.row_to_shift(row) if row else None
 
+    def get_shift_by_id(self, shift_id):
+        """Retrieves a shift by shift id."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT * FROM Shifts WHERE shift_id = ?", (shift_id,)
+        )
+        row = cursor.fetchone()
+        return self.row_to_shift(row) if row else None
+        
     def get_active_shifts(self):
         """Retrieves all active shifts."""
         cursor = self.conn.cursor()
@@ -312,6 +321,18 @@ class AvailabilityRepository:
     # ==========================================
     # Workdays
     # ==========================================
+    def get_workdays(self):
+        """Retrieves all workdays"""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM Workdays")
+        return [row['day_name'] for row in cursor.fetchall()]
+
+    def get_workday_by_id(self, workday_id):
+        """Retrieves a workday using workday_id."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM Workdays WHERE workday_id = ?", (workday_id,))
+        row = cursor.fetchone()
+        return row['day_name'] if row else None
 
     def get_active_workdays(self):
         """Retrieves all active workday IDs."""
