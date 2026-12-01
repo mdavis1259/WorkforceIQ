@@ -520,7 +520,10 @@ def create_time_off_request():
 
             try:
                 event = service.submit_time_off(data)
-                split_events = service.split_background_event(event)
+                split_events = [
+                    {**segment, "reviewRequestId": event["id"]}
+                    for segment in service.split_background_event(event)
+                ]
                 conn.commit()
                 return jsonify({
                     "status": "success",

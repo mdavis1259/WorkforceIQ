@@ -61,6 +61,72 @@
         cursor: not-allowed;
     }
 
+    #reviewApprove[aria-pressed="false"] {
+        background: #2e7d32;
+        color: white;
+    }
+
+    #reviewApprove[aria-pressed="true"] {
+        background: #145218;
+        color: white;
+    }
+
+    #reviewDeny[aria-pressed="false"] {
+        background: #d32f2f;
+        color: white;
+    }
+
+    #reviewDeny[aria-pressed="true"] {
+        background: #8b0000;
+        color: white;
+    }
+
+    #reviewTimeOffModal {
+        width: min(370px, calc(100vw - 32px));
+    }
+
+    .review-modal-actions {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr auto;
+    }
+
+    #reviewClose { justify-self: start; }
+    #reviewApprove { grid-column: 2; justify-self: center; }
+    #reviewDeny { grid-column: 3; justify-self: center; }
+    #reviewCancel { grid-column: 2 / 4; justify-self: center; }
+    #reviewCancel[aria-pressed="false"] {
+        background: #d32f2f;
+        color: white;
+    }
+
+    #reviewCancel[aria-pressed="true"] {
+        background: #8b0000;
+        color: white;
+    }
+
+    #reviewSave {
+        grid-column: 4;
+        justify-self: end;
+        background: #1f4e79;
+        color: white;
+    }
+
+    #reviewSave:disabled {
+        background: #1f4e79;
+        color: white;
+    }
+
+    @media (max-width: 400px) {
+        .review-modal-actions {
+            gap: 4px;
+        }
+
+        .review-modal-actions button {
+            padding: 8px 4px;
+            font-size: 0.75rem;
+        }
+    }
+
     #reviewClose {
         background: #1f4e79;
         color: white;
@@ -282,12 +348,12 @@
         <p><strong>Status:</strong> <span id="reviewStatusText"></span></p>
     </div>
     <p id="reviewError" class="error-message" role="alert" hidden></p>
-    <p id="reviewStatus" hidden></p>
-    <div class="availability-modal-actions">
-        <button id="reviewApprove" type="button" style="display:none;">Approve</button>
-        <button id="reviewDeny" type="button" style="display:none;">Deny</button>
-        <button id="reviewCancel" type="button" style="display:none;">Cancel</button>
+    <div class="availability-modal-actions review-modal-actions">
         <button id="reviewClose" type="button">Close</button>
+        <button id="reviewApprove" type="button" aria-pressed="false" style="display:none;">Approve</button>
+        <button id="reviewDeny" type="button" aria-pressed="false" style="display:none;">Deny</button>
+        <button id="reviewCancel" type="button" aria-pressed="false" style="display:none;">Cancel</button>
+        <button id="reviewSave" type="button" disabled>Confirm</button>
     </div>
 </dialog>
 
@@ -295,11 +361,11 @@
     const csrfToken = "{{ csrf_token() }}";
     const reviewModal = document.getElementById('reviewTimeOffModal');
     const reviewError = document.getElementById('reviewError');
-    const reviewStatus = document.getElementById('reviewStatus');
     const reviewApprove = document.getElementById('reviewApprove');
     const reviewDeny = document.getElementById('reviewDeny');
     const reviewCancel = document.getElementById('reviewCancel');
     const reviewClose = document.getElementById('reviewClose');
+    const reviewSave = document.getElementById('reviewSave');
     const timeOffRequestsUrl = {{ url_for("availability.get_time_off_requests")|tojson }};
     const reviewUrl = {{ url_for("availability.review_time_off_request", request_id=0)|tojson }};
     const currentUserId = {{ current_user.employee_id }};
@@ -337,7 +403,6 @@
             
             reviewError.hidden = true;
             selectedReviewStatus = null;
-            reviewStatus.hidden = true;
             
             // Show/hide buttons based on user role and request status
             const isSelfRequest = currentUserId === reviewEmployeeId;
@@ -354,7 +419,8 @@
                 reviewDeny.style.display = 'block';
             }
             
-            reviewClose.textContent = 'Close';
+            reviewSave.hidden = !isPending || (!isSelfRequest && !isManager);
+            reviewSave.disabled = true;
             reviewModal.showModal();
         } catch (error) {
             console.error('Unable to load time-off request:', error);
@@ -364,11 +430,15 @@
         }
     }
 
-    reviewClose.addEventListener('click', async () => {
+    reviewClose.addEventListener('click', () => {
+        if (!reviewBusy) reviewModal.close();
+    });
+
+    reviewSave.addEventListener('click', async () => {
         if (selectedReviewStatus) {
             if (reviewBusy) return;
             reviewBusy = true;
-            [reviewApprove, reviewDeny, reviewClose, reviewCancel].forEach(item => item.disabled = true);
+            [reviewApprove, reviewDeny, reviewClose, reviewSave, reviewCancel].forEach(item => item.disabled = true);
             try {
                 const response = await fetch(reviewUrl.replace(/0$/, String(reviewRequestId)), {
                     method: 'PATCH',
@@ -391,17 +461,18 @@
             } finally {
                 reviewBusy = false;
                 [reviewApprove, reviewDeny, reviewClose, reviewCancel].forEach(item => item.disabled = false);
+                reviewSave.disabled = !selectedReviewStatus;
             }
-        } else {
-            reviewModal.close();
         }
     });
 
     reviewModal.addEventListener('close', () => {
         selectedReviewStatus = null;
-        reviewStatus.hidden = true;
         reviewError.hidden = true;
-        reviewClose.textContent = 'Close';
+        reviewSave.disabled = true;
+        reviewApprove.setAttribute('aria-pressed', 'false');
+        reviewDeny.setAttribute('aria-pressed', 'false');
+        reviewCancel.setAttribute('aria-pressed', 'false');
         [reviewApprove, reviewDeny, reviewCancel].forEach(item => item.disabled = false);
     });
 
@@ -411,16 +482,19 @@
 
     [reviewApprove, reviewDeny, reviewCancel].forEach(button => {
         button.addEventListener('click', () => {
+            let status;
             if (button === reviewApprove) {
-                selectedReviewStatus = 'Approved';
+                status = 'Approved';
             } else if (button === reviewDeny) {
-                selectedReviewStatus = 'Denied';
-            } else if (button === reviewCancel) {
-                selectedReviewStatus = 'Cancelled';
+                status = 'Denied';
+            } else {
+                status = 'Cancelled';
             }
-            reviewStatus.textContent = `You selected: ${selectedReviewStatus}`;
-            reviewStatus.hidden = false;
-            reviewClose.textContent = 'Save';
+            selectedReviewStatus = selectedReviewStatus === status ? null : status;
+            reviewApprove.setAttribute('aria-pressed', selectedReviewStatus === 'Approved');
+            reviewDeny.setAttribute('aria-pressed', selectedReviewStatus === 'Denied');
+            reviewCancel.setAttribute('aria-pressed', selectedReviewStatus === 'Cancelled');
+            reviewSave.disabled = !selectedReviewStatus;
         });
     });
 

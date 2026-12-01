@@ -6,8 +6,9 @@ from flask_login import current_user
 
 class AvailabilityService:
     TIME_OFF_COLORS = {
-        'Approved': 'red',
+        'Approved': 'green',
         'Pending': 'yellow',
+        'Denied': 'red',
         'Cancelled': 'gray'
     }
 
@@ -89,7 +90,7 @@ class AvailabilityService:
                 'end': (date.fromisoformat(time_off.end_date) + timedelta(days=1)).isoformat(),
                 'allDay': True,
                 'display': 'background',
-                'color': 'red' if time_off.status == 'Approved' else 'yellow' if time_off.status == 'Pending' else 'gray'
+                'color': AvailabilityService.TIME_OFF_COLORS.get(time_off.status, 'gray')
             }
         except (ValueError, AttributeError) as e:
             raise InvalidStateError(f"Invalid time-off event data: {e}")
