@@ -84,6 +84,9 @@ def csrf_is_valid():
         or request.form.get("csrf_token", "")
     )
 
+    print("EXPECTED:", expected)
+    print("SENT:", sent)
+
     return(
         bool(expected)
         and hmac.compare_digest(
@@ -424,6 +427,8 @@ def shift_management():
 
         data = service.get_shift_management_data()
 
+        print(data["workdays"])
+
         return render_template(
             "shift_management.html",
             shifts=data["shifts"],
@@ -446,7 +451,7 @@ def update_workdays():
 
         selected_ids = request.form.getlist("workday_ids")
 
-        all_workdays = service.update_workdays(selected_ids)
+        all_workdays = service.availability_service.get_workdays()
 
         for workday in all_workdays:
 

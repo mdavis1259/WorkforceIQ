@@ -325,7 +325,21 @@ class AvailabilityRepository:
         """Retrieves all workdays"""
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM Workdays")
-        return [row['day_name'] for row in cursor.fetchall()]
+        return [
+            {
+                "workday_id": row["workday_id"],
+                "day_name": row["day_name"],
+                "active": row["active"]
+            }
+            for row in cursor.fetchall()
+        ]
+
+    def update_workday(self, workday_id, active):
+        """Set the active status for a workday."""
+        cursor = self.conn.cursor()
+        cursor.execute("UPDATE Workdays SET active = ? WHERE workday_id = ?", (active, workday_id))
+        print("ROWS UPDATED:", cursor.rowcount)
+        self.conn.commit()
 
     def get_workday_by_id(self, workday_id):
         """Retrieves a workday using workday_id."""

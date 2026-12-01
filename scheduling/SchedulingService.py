@@ -604,9 +604,10 @@ class SchedulingService:
             })
 
         return {
-            "workdays": self.availability_service.list_workdays(),
+            "workdays": self.availability_service.get_workdays(),
             "shifts": self.availability_service.get_shifts(),
             "roles": self.employee_service.list_roles(),
             "requirements": display_requirements
             
         }
+        

@@ -653,14 +653,14 @@ class AvailabilityService:
         
         return self.availability_repository.create_shift(shift_name, start_time, end_time)
 
-    def list_workdays(self):
+    def get_workdays(self):
         return self.availability_repository.get_workdays()
 
     def get_workday_by_id(self, workday_id):
         return self.availability_repository.get_workday_by_id(workday_id)
 
-    def get_active_workdays(self):
-        return self.availability_repository.get_active_workdays()
-
+    def update_workday(self, workday_id, active):
+        return self.availability_repository.update_workday(workday_id, active)
+    
     def get_shifts(self):
         return self.availability_repository.get_active_shifts()

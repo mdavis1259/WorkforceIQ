@@ -103,13 +103,18 @@
     id="workday-settings"
     class="settings-panel"
 >
-
     <h3>Workday Configuration</h3>
 
     <form
         method="POST"
         action="{{ url_for('scheduling.update_workdays') }}"
     >
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
         <p style="margin-bottom: 20px;">
             Select which days the business is open. Forecasting and
             scheduling will only generate projections for active workdays.
@@ -134,7 +139,7 @@
 
             {% endfor %}
 
-</div>
+        </div>
        
         <br>
 
@@ -232,6 +237,12 @@
                 required
             >
 
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+
         </div>
 
         <div class="form-group">
@@ -302,7 +313,11 @@
                 </button>
 
                 <form method="POST" action="{{url_for('scheduling.delete_shift', shift_id=shift.shift_id)}}" style="display:inline;">
-
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
                     <button type="submit" onclick="return confirm('Delete this shift?');">
                         Delete
                     </button>
@@ -343,6 +358,12 @@
                         name="end_time"
                         value="{{ shift.end_time[:5] }}"
                         required
+                    >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
                     >
 
                     <button type="submit">
@@ -457,6 +478,12 @@
                 required
             >
 
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+            >
+            
         </div>
 
         <h4
@@ -477,10 +504,10 @@
                 <input
                     type="checkbox"
                     name="workday_ids"
-                    value="{{ day }}"
+                    value="{{ day.workday_id }}"
                 >
 
-                {{ day }}
+                {{ day.day_name }}
 
             </label>
 
@@ -520,7 +547,7 @@
 
             <td>{{ requirement.shift_name }}</td>
 
-            <td>{{ requirement.workday_id }}</td>
+            <td>{{ requirement.workday_name }}</td>
 
             <td>{{ requirement.role_name }}</td>
 
@@ -551,6 +578,12 @@
                         type="hidden"
                         name="requirement_id"
                         value="{{ requirement.requirement_id }}"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
                     >
 
                     <button
@@ -588,6 +621,12 @@
                         type="hidden"
                         name="requirement_id"
                         value="{{ requirement.requirement_id }}"
+                    >
+
+                     <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
                     >
 
                     <label>
