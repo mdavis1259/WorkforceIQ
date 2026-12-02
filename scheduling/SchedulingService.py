@@ -423,6 +423,10 @@ class SchedulingService:
         return self.scheduling_repository.get_schedule_by_week(week_start)
 
     def validate_forecast_exists(self, week_start):
+
+        if self.forecasting_service is None:
+            return
+
         week_start_date = datetime.fromisoformat(week_start).date()
         week_end = (week_start_date + timedelta(days=6)).isoformat()
 
