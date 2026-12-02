@@ -15,11 +15,11 @@ class ForecastService:
             start_date=data.get("start_date"),
             horizon_days=data.get("horizon_days", 14),
             sales_per_labor_hour_goal=data.get("sales_per_labor_hour_goal", 55.0),
-            labor_target_percent=data.get("labor_target_percent", 18.0),
+            labor_percent=data.get("labor_percent", 18.0),
             uncertainty=data.get("uncertainty", 1.0)
         )
 
-    def generate_forecast(self, start_date=None, horizon_days=14, sales_per_labor_hour_goal=55.0, labor_target_percent=18.0, uncertainty=1.0):
+    def generate_forecast(self, start_date=None, horizon_days=14, sales_per_labor_hour_goal=55.0, labor_percent=18.0, uncertainty=1.0):
         """
         Generate a staffing forecast
         using historical demand data.
@@ -77,7 +77,7 @@ class ForecastService:
             )
 
             labor_budget = round(
-                prediction * (labor_target_percent / 100),
+                prediction * (labor_percent / 100),
                 2
             )
 
@@ -108,14 +108,25 @@ class ForecastService:
                     projected_sales_high=round(prediction + (standard_deviation * uncertainty), 2),
                     required_labor_hours=required_labor_hours,
                     labor_budget=labor_budget,
+                    labor_percent=labor_percent,
+                    uncertainty=uncertainty,
                     status="Draft"
                 )
             )
 
+            print(
+                f"Date={forecast_date} "
+                f"LaborPercent={labor_percent} "
+                f"Uncertainty={uncertainty} "
+                f"Budget={labor_budget} "
+                f"Low={round(prediction - (standard_deviation * uncertainty), 2)} "
+                f"High={round(prediction + (standard_deviation * uncertainty), 2)}"
+            )
+
         return forecasts
 
-    def generate_draft_forecast(self, labor_target_percent=18.0, uncertainty=1.0):
-        return self.generate({ "labor_target_percent": labor_target_percent, "uncertainty": uncertainty })
+    def generate_draft_forecast(self, labor_percent=18.0, uncertainty=1.0):
+        return self.generate({ "labor_percent": labor_percent, "uncertainty": uncertainty })
     
     def get_forecasts(self):
         return self.repository.get_forecasts()
@@ -150,9 +161,9 @@ class ForecastService:
             "status": status
         }
 
-    def update_forecast(self, forecast_id, projected_sales, labor_target_percent=18.0):
+    def update_forecast(self, forecast_id, projected_sales, labor_percent=18.0):
 
-        labor_budget = round(projected_sales * (labor_target_percent / 100), 2)
+        labor_budget = round(projected_sales * (labor_percent / 100), 2)
 
         self.repository.update_forecast(forecast_id, projected_sales, labor_budget)
 
@@ -169,9 +180,9 @@ class ForecastService:
 
         self.repository.approve_forecast(forecast_id)
 
-    def update_draft_forecasts(self, labor_target_percent, uncertainty):
+    def update_draft_forecasts(self, labor_percent, uncertainty):
 
-        self.repository.update_draft_forecasts(labor_target_percent, uncertainty)
+        self.repository.delete_draft_forecasts()
 
     def calculate_required_labor_hours(self, projected_sales, sales_per_labor_hour_goal):
         if sales_per_labor_hour_goal <= 0:

@@ -8,6 +8,8 @@ class Forecast:
     projected_sales_high: float
     required_labor_hours: float
     labor_budget: float
+    labor_percent: float
+    uncertainty: float
     status: str
     forecast_id: int | None = None
 
@@ -17,6 +19,8 @@ class Forecast:
         "projected_sales_low",
         "projected_sales_high",
         "labor_budget",
+        "labor_percent",
+        "uncertainty",
         "status",
         "forecast_id"
     }

@@ -102,6 +102,8 @@ class WorkforceIQTestCase(unittest.TestCase):
                 projected_sales_high REAL NOT NULL,
                 required_labor_hours REAL,
                 labor_budget REAL NOT NULL,
+                labor_percent REAL NOT NULL DEFAULT 18.0,
+                uncertainty REAL NOT NULL DEFAULT 1.0,
                 status TEXT NOT NULL DEFAULT 'Draft'
             );
 

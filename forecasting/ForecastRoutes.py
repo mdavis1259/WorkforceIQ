@@ -129,12 +129,15 @@ def forecast():
         service, conn = _build_forecast_service()
 
         selected_week_start = request.args.get("week_start")
+        labor_percent = session.get("labor_percent")
+        uncertainty = session.get("uncertainty")
+
 
         # First visit to page
         if not selected_week_start:
             forecasts = []
 
-            return render_template("forecast.html", forecasts=forecasts, selected_week_start="")
+            return render_template("forecast.html", forecasts=forecasts, selected_week_start="", labor_percent=labor_percent, uncertainty=uncertainty)
 
         # Retrieve selected forecast period
         start_date = datetime.strptime(selected_week_start, "%Y-%m-%d")
@@ -143,11 +146,13 @@ def forecast():
 
         forecasts = service.get_range(selected_week_start, end_date)
 
-        # If no forecasts exist yet, generate them
-        if not forecasts:
-            forecasts = service.generate_forecast(selected_week_start)
+        expected_days = 14
 
-        return render_template("forecast.html", forecasts=forecasts, selected_week_start=selected_week_start)
+        if len(forecasts) < expected_days:
+            service.generate_forecast(selected_week_start)
+            forecasts = service.get_range(selected_week_start, end_date)
+
+        return render_template("forecast.html", forecasts=forecasts, selected_week_start=selected_week_start, labor_percent=labor_percent, uncertainty=uncertainty)
 
     finally:
         if conn:
@@ -196,7 +201,7 @@ def recalculate_forecast():
 
     print(request.form)
 
-    labor_target_percent = float(request.form["labor_target_percent"])
+    labor_percent = float(request.form["labor_percent"])
 
     uncertainty = float(request.form["uncertainty"])
 
@@ -205,9 +210,12 @@ def recalculate_forecast():
     try:
         service, conn = _build_forecast_service()
 
-        service.update_draft_forecasts(labor_target_percent=labor_target_percent, uncertainty=uncertainty)
+        service.update_draft_forecasts(labor_percent=labor_percent, uncertainty=uncertainty)
 
-        service.generate_draft_forecast(labor_target_percent=labor_target_percent, uncertainty=uncertainty)
+        service.generate_draft_forecast(labor_percent=labor_percent, uncertainty=uncertainty)
+
+        session["labor_percent"] = labor_percent
+        session["uncertainty"] = uncertainty
 
     finally:
         if conn:
