@@ -150,7 +150,8 @@
             </form>
         </div>
 
-        <!-- Select Specific Employee Card -->
+        <!-- Select Specific Employee Card (Manager only) -->
+        {% if is_manager %}
         <div class="card">
             <div class="card-title">
                 <span class="card-icon">🔍</span>
@@ -176,13 +177,28 @@
         <div class="card">
             <div class="card-title">
                 <span class="card-icon">👥</span>
-                All Employees
+                All Time-Off Requests
             </div>
             <div class="card-description">
                 View time-off for all employees you manage
             </div>
-            <button type="button" class="btn" onclick="alert('Coming soon!')">View All Employees</button>
+            <a href="{{ url_for('availability.time_off_all') }}" class="btn" style="display: block; text-align: center; text-decoration: none;">View All Time-Off Requests</a>
         </div>
+        {% endif %}
+
+        <!-- Time Off Card for Employees -->
+        {% if not is_manager %}
+        <div class="card">
+            <div class="card-title">
+                <span class="card-icon">📅</span>
+                Time Off
+            </div>
+            <div class="card-description">
+                Submit and manage your time-off requests
+            </div>
+            <a href="{{ url_for('availability.time_off_all') }}" class="btn" style="display: block; text-align: center; text-decoration: none;">View Time Off</a>
+        </div>
+        {% endif %}
     </div>
 </div>
 

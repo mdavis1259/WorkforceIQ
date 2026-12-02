@@ -71,7 +71,7 @@ class SchedulingService:
         # Availability
         if not self.availability_service.is_employee_available(
             assignment.employee_id,
-            workday_id,
+            assignment.schedule_date,
             assignment.shift_id
         ):
             raise RuleViolationError(
@@ -484,7 +484,7 @@ class SchedulingService:
             for employee in candidate_employees:
                 if self.availability_service.is_employee_available(
                     employee.employee_id,
-                    requirement.workday_id,
+                    schedule_date,
                     requirement.shift_id
                 ):
                     available_employees.append(employee)

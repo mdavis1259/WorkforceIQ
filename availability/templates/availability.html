@@ -95,6 +95,71 @@
         cursor: pointer;
     }
 
+    #reviewApprove[aria-pressed="false"] {
+        background: #2e7d32;
+        color: white;
+    }
+
+    #reviewApprove[aria-pressed="true"] {
+        background: #145218;
+        color: white;
+    }
+
+    #reviewDeny[aria-pressed="false"] {
+        background: #d32f2f;
+        color: white;
+    }
+
+    #reviewDeny[aria-pressed="true"] {
+        background: #8b0000;
+        color: white;
+    }
+
+    #reviewTimeOffModal {
+        width: min(370px, calc(100vw - 32px));
+    }
+
+    .review-modal-actions {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr auto;
+    }
+
+    #reviewClose { justify-self: start; }
+    #reviewApprove { grid-column: 2; justify-self: center; }
+    #reviewDeny { grid-column: 3; justify-self: center; }
+    #reviewCancel { grid-column: 2 / 4; justify-self: center; }
+    #reviewCancel[aria-pressed="false"] {
+        background: #d32f2f;
+        color: white;
+    }
+
+    #reviewCancel[aria-pressed="true"] {
+        background: #8b0000;
+        color: white;
+    }
+
+    #reviewSave {
+        grid-column: 4;
+        justify-self: end;
+        background: var(--primary);
+        color: white;
+    }
+
+    #reviewSave:disabled {
+        cursor: not-allowed;
+    }
+
+    @media (max-width: 400px) {
+        .review-modal-actions {
+            gap: 4px;
+        }
+
+        .review-modal-actions button {
+            padding: 8px 4px;
+            font-size: 0.75rem;
+        }
+    }
+
     #closeModalBtn {
         background: var(--primary);
         color: white;
@@ -138,9 +203,12 @@
     }
 
     .time-off-locked {
+        cursor: not-allowed;
+    }
+
+    .fc-timegrid .time-off-locked {
         background-color: red !important;
         border-color: red !important;
-        cursor: not-allowed;
     }
 
     .time-off-locked .fc-daygrid-event-dot {
@@ -256,21 +324,29 @@
 </dialog>
 {% endif %}
 
-{% if can_review %}
+{% if can_review or employee.employee_id == current_user.employee_id %}
 <dialog id="reviewTimeOffModal" class="availability-dialog" aria-labelledby="reviewTimeOffTitle">
     <h2 id="reviewTimeOffTitle">Review time-off request</h2>
     <div class="availability-event-details">
         <p><strong>Employee Name:</strong> <span id="reviewEmployee">{{ employee.first_name }} {{ employee.last_name }}</span></p>
         <p><strong>Start Date:</strong> <span id="reviewStart"></span></p>
         <p><strong>End Date:</strong> <span id="reviewEnd"></span></p>
+        <p><strong>Status:</strong> <span id="reviewStatusText"></span></p>
+        {% if employee.employee_id != current_user.employee_id %}
         <p>Approve?</p>
+        {% endif %}
     </div>
     <p id="reviewError" class="error-message" role="alert" hidden></p>
-    <p id="reviewStatus" hidden></p>
-    <div class="availability-modal-actions">
-        <button id="reviewApprove" type="button">Approve</button>
-        <button id="reviewDeny" type="button">Deny</button>
+    <div class="availability-modal-actions review-modal-actions">
         <button id="reviewClose" type="button">Close</button>
+        {% if employee.employee_id != current_user.employee_id %}
+        <button id="reviewApprove" type="button" aria-pressed="false">Approve</button>
+        <button id="reviewDeny" type="button" aria-pressed="false">Deny</button>
+        {% endif %}
+        {% if employee.employee_id == current_user.employee_id %}
+        <button id="reviewCancel" type="button" aria-pressed="false">Cancel</button>
+        {% endif %}
+        <button id="reviewSave" type="button" disabled>Confirm</button>
     </div>
 </dialog>
 {% endif %}
@@ -291,13 +367,13 @@
 
     const approvedDays = new Set({{ approved_days|tojson }});
 
-    {% if can_review %}
+    {% if can_review or employee.employee_id == current_user.employee_id %}
     const reviewModal = document.getElementById('reviewTimeOffModal');
     const reviewError = document.getElementById('reviewError');
-    const reviewStatus = document.getElementById('reviewStatus');
     const reviewApprove = document.getElementById('reviewApprove');
     const reviewDeny = document.getElementById('reviewDeny');
     const reviewClose = document.getElementById('reviewClose');
+    const reviewSave = document.getElementById('reviewSave');
     const timeOffRequestsUrl = {{ url_for("availability.get_time_off_requests")|tojson }};
     const reviewUrl = {{ url_for("availability.review_time_off_request", request_id=0)|tojson }};
     let reviewRequestId = null;
@@ -320,7 +396,9 @@
             reviewRequestId = request.request_id;
             document.getElementById('reviewStart').textContent = request.start_date;
             document.getElementById('reviewEnd').textContent = request.end_date;
+            document.getElementById('reviewStatusText').textContent = request.status;
             reviewError.hidden = true;
+            selectedReviewStatus = null;
             reviewModal.showModal();
         } catch (error) {
             console.error('Unable to load time-off request:', error);
@@ -330,11 +408,17 @@
         }
     }
 
-    reviewClose.addEventListener('click', async () => {
+    reviewClose.addEventListener('click', () => {
+        if (!reviewBusy) reviewModal.close();
+    });
+
+    reviewSave.addEventListener('click', async () => {
         if (selectedReviewStatus) {
             if (reviewBusy) return;
             reviewBusy = true;
-            [reviewApprove, reviewDeny, reviewClose].forEach(item => item.disabled = true);
+            [reviewApprove, reviewDeny, reviewClose, reviewSave].filter(Boolean).forEach(item => item.disabled = true);
+            const reviewCancel = document.getElementById('reviewCancel');
+            if (reviewCancel) reviewCancel.disabled = true;
             try {
                 const response = await fetch(reviewUrl.replace(/0$/, String(reviewRequestId)), {
                     method: 'PATCH',
@@ -353,15 +437,23 @@
                 if (!response.ok || result.status !== 'success') {
                     throw new Error(result.message || 'Unable to update time-off request.');
                 }
-                calendar.getEvents().filter(event =>
-                    (event.display === 'background' && event.id === String(reviewRequestId)) ||
-                    event.extendedProps.reviewRequestId === reviewRequestId
-                ).forEach(event => event.remove());
+                calendar.getEvents().filter(event => event.display === 'background')
+                    .forEach(event => event.remove());
                 console.log('DEBUG [PATCH]: Adding background events:', result.background_events);
                 result.background_events.forEach(event => calendar.addEvent(event));
                 approvedDays.clear();
                 result.approved_days.forEach(day => approvedDays.add(day));
                 calendar.setOption('eventClassNames', info => calendarEventClassNames(info));
+                {% if employee.employee_id == current_user.employee_id %}
+                if (result.updated_time_off.status === 'Cancelled') {
+                    const cancelled = result.updated_time_off;
+                    const index = timeOffRanges.findIndex(range =>
+                        range.start === cancelled.start_date.slice(0, 10) &&
+                        range.end === cancelled.end_date.slice(0, 10)
+                    );
+                    if (index !== -1) timeOffRanges.splice(index, 1);
+                }
+                {% endif %}
                 reviewModal.close();
             } catch (error) {
                 console.error('Unable to update time-off request:', error);
@@ -370,10 +462,26 @@
                 reviewError.hidden = false;
             } finally {
                 reviewBusy = false;
-                [reviewApprove, reviewDeny, reviewClose].forEach(item => item.disabled = false);
+                [reviewApprove, reviewDeny, reviewClose].filter(Boolean).forEach(item => item.disabled = false);
+                reviewSave.disabled = !selectedReviewStatus;
+                const reviewCancel = document.getElementById('reviewCancel');
+                if (reviewCancel) reviewCancel.disabled = false;
             }
-        } else {
-            reviewModal.close();
+        }
+    });
+
+    reviewModal.addEventListener('close', () => {
+        selectedReviewStatus = null;
+        reviewError.hidden = true;
+        reviewSave.disabled = true;
+        if (reviewApprove) reviewApprove.setAttribute('aria-pressed', 'false');
+        if (reviewDeny) reviewDeny.setAttribute('aria-pressed', 'false');
+        if (reviewApprove) reviewApprove.disabled = false;
+        if (reviewDeny) reviewDeny.disabled = false;
+        const reviewCancel = document.getElementById('reviewCancel');
+        if (reviewCancel) {
+            reviewCancel.disabled = false;
+            reviewCancel.setAttribute('aria-pressed', 'false');
         }
     });
 
@@ -381,14 +489,26 @@
         if (reviewBusy) event.preventDefault();
     });
 
-    [reviewApprove, reviewDeny].forEach(button => {
-        button.addEventListener('click', () => {
-            selectedReviewStatus = button === reviewApprove ? 'Approved' : 'Denied';
-            reviewStatus.textContent = `You selected: ${selectedReviewStatus}`;
-            reviewStatus.hidden = false;
-            reviewClose.textContent = 'Save';
+    if (reviewApprove && reviewDeny) {
+        [reviewApprove, reviewDeny].forEach(button => {
+            button.addEventListener('click', () => {
+                const status = button === reviewApprove ? 'Approved' : 'Denied';
+                selectedReviewStatus = selectedReviewStatus === status ? null : status;
+                reviewApprove.setAttribute('aria-pressed', selectedReviewStatus === 'Approved');
+                reviewDeny.setAttribute('aria-pressed', selectedReviewStatus === 'Denied');
+                reviewSave.disabled = !selectedReviewStatus;
+            });
         });
-    });
+    }
+
+    const reviewCancel = document.getElementById('reviewCancel');
+    if (reviewCancel) {
+        reviewCancel.addEventListener('click', () => {
+            selectedReviewStatus = selectedReviewStatus === 'Cancelled' ? null : 'Cancelled';
+            reviewCancel.setAttribute('aria-pressed', selectedReviewStatus === 'Cancelled');
+            reviewSave.disabled = !selectedReviewStatus;
+        });
+    }
     {% endif %}
 
     {% if employee.employee_id == current_user.employee_id %}
@@ -593,7 +713,6 @@
             { events: {{ background|tojson }} }
         ],
         eventDidMount: info => {
-            {% if can_review %}
             if (info.event.display === 'background' && info.event.extendedProps.reviewRequestId) {
                 info.el.classList.add('time-off-review-background');
                 info.el.setAttribute('tabindex', '0');
@@ -607,17 +726,14 @@
                     }
                 });
             }
-            {% endif %}
         },
         eventClassNames: calendarEventClassNames,
         eventClick: info => {
             info.jsEvent.preventDefault();
-            {% if can_review %}
             if (info.event.extendedProps.reviewRequestId) {
                 openTimeOffReview(info.event.extendedProps.reviewRequestId);
                 return;
             }
-            {% endif %}
             if (info.event.display === 'background') return;
             if (info.event.start && isApprovedDay(info.event.start)) return;
 

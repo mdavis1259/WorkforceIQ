@@ -66,7 +66,11 @@ another employee's availability. Dates cannot be before today; the server
 validates today using its local time zone. Requests cannot overlap any existing
 non-cancelled request for the same employee.
 Managers and administrators can review pending requests on another employee's
-availability calendar.
+availability calendar or the time-off list. Select Approve or Deny, then confirm
+the decision; Close discards the selection. Approved time off appears as a
+green calendar background and denied time off appears red. Shift events on
+approved days are unavailable for editing and appear red in the weekly view;
+their dots appear red in the monthly view.
 
 ---
 

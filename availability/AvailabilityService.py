@@ -6,8 +6,9 @@ from flask_login import current_user
 
 class AvailabilityService:
     TIME_OFF_COLORS = {
-        'Approved': 'red',
+        'Approved': 'green',
         'Pending': 'yellow',
+        'Denied': 'red',
         'Cancelled': 'gray'
     }
 
@@ -89,7 +90,7 @@ class AvailabilityService:
                 'end': (date.fromisoformat(time_off.end_date) + timedelta(days=1)).isoformat(),
                 'allDay': True,
                 'display': 'background',
-                'color': 'red' if time_off.status == 'Approved' else 'yellow' if time_off.status == 'Pending' else 'gray'
+                'color': AvailabilityService.TIME_OFF_COLORS.get(time_off.status, 'gray')
             }
         except (ValueError, AttributeError) as e:
             raise InvalidStateError(f"Invalid time-off event data: {e}")
@@ -462,10 +463,14 @@ class AvailabilityService:
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving time-off request")
 
-    def is_employee_available(self, employee_id, workday_id, shift_id):
+    def is_employee_available(self, employee_id, date, shift_id):
         """Check if employee is available for a specific workday and shift."""
         try:
+            # date is in iso format
+            date = datetime.fromisoformat(date).date()
+            workday_id = date.isoweekday()
             availability_obj = self.availability_repository.get_matching_availability(employee_id, workday_id, shift_id)
+            overlaps_time_off = self.availability_repository.overlaps_time_off(employee_id, date)
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving availability for employee")
             
@@ -473,7 +478,7 @@ class AvailabilityService:
             return False
         if availability_obj.availability is None:
             raise InvalidStateError("Availability is not set for this shift")
-        return availability_obj.availability == 1
+        return availability_obj.availability != 0 and not overlaps_time_off
 
     # ==========================================
     # Calendar Event Building Helpers
