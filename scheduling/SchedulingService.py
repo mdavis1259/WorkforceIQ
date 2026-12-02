@@ -23,7 +23,7 @@ The weekly labor budget is a limit honored by the application; however, going ov
 with a warning, since the Manager has the final say.
 """
 
-from shared.exceptions import ValidationError, RuleViolationError
+from shared.exceptions import ValidationError, RuleViolationError, ForecastMissingError
 from datetime import datetime, timedelta
 from scheduling.ShiftAssignment import ShiftAssignment
 
@@ -422,7 +422,18 @@ class SchedulingService:
 
         return self.scheduling_repository.get_schedule_by_week(week_start)
 
+    def validate_forecast_exists(self, week_start):
+        week_start_date = datetime.fromisoformat(week_start).date()
+        week_end = (week_start_date + timedelta(days=6)).isoformat()
+
+        summary = self.forecasting_service.get_forecast_summary(week_start, week_end)
+
+        if summary["status"] != "approved":
+            raise ForecastMissingError()
+
     def generate_week(self, week_start):
+
+        self.validate_forecast_exists(week_start)
 
         schedule = self.create_schedule(week_start)
 
@@ -593,6 +604,8 @@ class SchedulingService:
         return schedule, summary
 
     def approve_week(self, week_start):
+
+        self.validate_forecast_exists(week_start)
 
         schedule = self.get_week(week_start)
 
