@@ -949,7 +949,7 @@ class AvailabilityTests(unittest.TestCase):
             [(101, "Approved"), (101, "Denied")],
         )
 
-    def test_denied_time_off_is_rendered_as_gray_background(self):
+    def test_denied_time_off_is_rendered_as_red_background(self):
         service, _ = self.get_service()
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -972,7 +972,7 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(
             [(item["title"], item["start"], item["end"], item["color"])
              for item in background],
-            [("Status: Denied", "2026-11-24", "2026-11-26", "gray")],
+            [("Status: Denied", "2026-11-24", "2026-11-26", "red")],
         )
 
     def test_update_availability_creates_calendar_event_for_requested_day(self):

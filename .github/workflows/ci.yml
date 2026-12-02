@@ -53,7 +53,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p "test_*.py"
 
-      - name: Run Module Test
+      - name: Run Module Tests
         run: |
           python -m unittest discover -s . -p "*Tests.py"
           
