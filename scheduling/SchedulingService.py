@@ -41,6 +41,13 @@ class SchedulingService:
         self.availability_service = availability_service
         self.forecasting_service = forecasting_service
 
+    def ensure_schedule_is_editable(self, schedule_id):
+        schedule = self.scheduling_repository.get_schedule_by_id(schedule_id)
+        if schedule.status == "Approved":
+            raise ValidationError("Approved schedules cannot be modified.")
+
+        return schedule
+
     def validate_shift_assignment(self, assignment: ShiftAssignment, week_start, workday_id):
         employee = self.employee_service.get_employee(assignment.employee_id)
 
@@ -131,6 +138,8 @@ class SchedulingService:
 
     def save_shift_assignments(self, shift_id, payload):
 
+        self.ensure_schedule_is_editable(payload["schedule_id"])
+
         self.delete_shift_assignments(payload["schedule_id"], payload["shift_id"], payload["schedule_date"])
 
         for assignment in payload["assignments"]:
@@ -168,6 +177,8 @@ class SchedulingService:
         if schedule_id is None:
             raise ValidationError("Schedule ID is required.")
 
+        self.ensure_schedule_is_editable(schedule_id)
+
         employee = self.employee_service.get_employee(employee_id)
 
         employee_name = f"{employee.first_name} {employee.last_name}"
@@ -186,6 +197,7 @@ class SchedulingService:
         )
 
     def update_shift_assignment(self, week_start, assignment_id, role_id, employee_id, workday_id):
+        self.ensure_schedule_is_editable(assignment.schedule_id)
         assignment = self.scheduling_repository.get_shift_assignment(assignment_id)
         assignment.employee_id = employee_id
         assignment.role_id = role_id
@@ -197,9 +209,13 @@ class SchedulingService:
         )
 
     def remove_shift_assignment(self, assignment_id):
+        assignment = self.scheduling_repository.get_shift_assignment(assignment_id)
+        self.ensure_schedule_is_editable(assignment.schedule_id)
         self.scheduling_repository.delete_shift_assignment(assignment_id)
 
     def get_shift_details(self, schedule_id, shift_id, schedule_date, workday_id):
+
+        schedule = self.scheduling_repository.get_schedule_by_id(schedule_id)
 
         available_employees = self.availability_service.list_available(schedule_date, shift_id)
 
@@ -215,6 +231,7 @@ class SchedulingService:
 
         return {
             "schedule_id": schedule_id,
+            "schedule_status": schedule.status,
             "shift_id": shift_id,
             "shift_name": shift_name,
             "schedule_date": schedule_date.isoformat(),
@@ -574,6 +591,17 @@ class SchedulingService:
 
 
         return schedule, summary
+
+    def approve_week(self, week_start):
+
+        schedule = self.get_week(week_start)
+
+        if schedule is None:
+            raise ValidationError("Schedule not found.")
+
+        self.scheduling_repository.update_schedule_status(schedule.schedule_id, "Approved")
+
+        return self.get_week(week_start)
     
     # ===================================================
     # ASSIGNMENTS
@@ -610,4 +638,3 @@ class SchedulingService:
             "requirements": display_requirements
             
         }
-        

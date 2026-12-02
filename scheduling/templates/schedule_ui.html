@@ -127,9 +127,15 @@
 
                 <div class="col-md-2">
                     <h6>Status</h6>
-                    <div class="text-danger">
-                        Draft 🔴
-                    </div>
+                        {% if schedule and schedule.status == "Approved" %}
+                            <div class="text-success">
+                                Approved ✅
+                            </div>
+                        {% else %}
+                            <div class="text-danger">
+                                Draft 🔴
+                            </div>
+                        {% endif %}                    
                 </div>
 
                 <div class="col-md-2">
@@ -171,15 +177,15 @@
     <div class="card shadow-sm mb-4">
 
         <div class="card-body text-end">
-
+            <p>DEBUG: {{ schedule.status }}</p>
             <button
-                class="btn btn-primary"
+                class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
                 id="generateScheduleBtn">
                 Generate Draft Schedule
             </button>
 
             <button
-                class="btn btn-success"
+                class="btn btn-success {% if schedule and schedule.status == 'Approved' %} read-only-button{% endif %}"
                 id="approveScheduleBtn">
                 Approve Schedule
             </button>
@@ -358,7 +364,7 @@
                 </button>
 
                 <button
-                    class="btn btn-primary"
+                    class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
                     id="saveAssignmentBtn">
                     Save Changes
                 </button>
@@ -436,8 +442,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function populateModal(data) {
 
-    console.log(data);
-
     document.getElementById("shiftTitle").textContent = data.shift_name;
     document.getElementById("shiftDate").textContent = data.schedule_date;
     document.getElementById("requiredCount").textContent = data.required_count;
@@ -446,6 +450,16 @@ function populateModal(data) {
 
     currentShiftData = data;
     refreshAssignments(data);
+
+    const approved = data.schedule_status === "Approved";
+    if (approved) {
+        document.getElementById("saveAssignmentBtn").classList.add("read-only");
+        document.querySelectorAll("#assignmentTableBody select").forEach(select => {
+            select.classList.add("read-only");
+            select.addEventListener("mousedown", event => event.preventDefault());
+        });
+    }
+   
 };
 
 function refreshAssignments(data) {
@@ -632,6 +646,30 @@ document.getElementById("generateScheduleBtn")
                 }
             }
         );
+
+document.getElementById("approveScheduleBtn").addEventListener("click", async () => {
+
+    const payload = {
+        week_start: document.getElementById("weekStart").value
+    };
+
+    const response = await fetch("/api/schedules/approve",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+            },
+            body: JSON.stringify(payload)
+        }
+    );
+
+    if (response.ok) {
+        location.reload();
+    } else {
+        alert("Unable to approve schedule.");
+    }
+});
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

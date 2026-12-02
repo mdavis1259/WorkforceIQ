@@ -407,10 +407,11 @@ def approve_week():
     service, conn = _build_scheduling_service()
 
     try:
-        week = request.get_json()
-        result = service.approve_week(week)
+        payload = request.get_json()
+        week_start = payload["week_start"]
+        result = service.approve_week(week_start)
 
-        return jsonify(result)
+        return jsonify(asdict(result))
     
     finally:
         conn.close()
