@@ -36,7 +36,9 @@ class AssistantService:
             raise PermissionDeniedError("AI Assistant requires the Manager role.")
         question = (question or "").strip()
         if len(question) < MIN_QUESTION_LENGTH or len(question) > MAX_QUESTION_LENGTH:
-            raise ValidationError("Question must be 3 to 500 characters.")
+            raise ValidationError([
+                {"field": "question", "issue": "Question must be 3 to 500 characters."}
+            ])
 
         intent = self.parser.parse(question)
         if intent["query_type"] == UNSUPPORTED:

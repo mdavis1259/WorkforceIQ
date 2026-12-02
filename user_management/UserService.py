@@ -116,28 +116,28 @@ class UserService:
 
 
         if not username:
-            raise ValidationError(
-                "Username is required."
-            )
+            raise ValidationError([
+                {"field": "username", "issue": "Username is required."}
+            ])
 
         if system_role_id not in (0, 1, 2, 3):
-            raise ValidationError(
-                "Invalid system role."
-            )
+            raise ValidationError([
+                {"field": "system_role_id", "issue": "Invalid system role."}
+            ])
 
         if employee_id is None:
-            raise ValidationError(
-                "Employee association is required."
-            )
+            raise ValidationError([
+                {"field": "employee_id", "issue": "Employee association is required."}
+            ])
 
         existing_user = self.get_user_by_username(
             username
         )
 
         if existing_user:
-            raise ValidationError(
-                "Username already exists."
-            )
+            raise ValidationError([
+                {"field": "username", "issue": "Username already exists."}
+            ])
 
         # Temporary password.
         # User will create their own on first login.
@@ -177,16 +177,24 @@ class UserService:
         """      
 
         if user is None:
-            raise ValidationError("User is required.")
+            raise ValidationError([
+                {"field": "user", "issue": "User is required."}
+            ])
 
         if not user.username:
-            raise ValidationError("Username is required.")
+            raise ValidationError([
+                {"field": "username", "issue": "Username is required."}
+            ])
 
         if user.system_role_id not in (0, 1, 2, 3):
-            raise ValidationError("Invalid system role.")
+            raise ValidationError([
+                {"field": "system_role_id", "issue": "Invalid system role."}
+            ])
 
         if user.employee_id is None:
-            raise ValidationError("Employee association is required.")
+            raise ValidationError([
+                {"field": "employee_id", "issue": "Employee association is required."}
+            ])
 
         existing_user = self.get_user_by_id(user.userid)
 
@@ -215,7 +223,9 @@ class UserService:
         """
 
         if system_role_id not in (0, 1, 2, 3):
-            raise ValidationError("Invalid system role.")
+            raise ValidationError([
+                {"field": "system_role_id", "issue": "Invalid system role."}
+            ])
 
         user = self.get_user_by_id(userid)
 
@@ -257,7 +267,9 @@ class UserService:
         """
 
         if not password_hash:
-            raise ValidationError("Password hash is required.")
+            raise ValidationError([
+                {"field": "password_hash", "issue": "Password hash is required."}
+            ])
 
         user = self.get_user_by_id(userid)
 

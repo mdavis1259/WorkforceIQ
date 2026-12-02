@@ -121,6 +121,16 @@ class AvailabilityRepository:
         row = cursor.fetchone()
         return self.row_to_availability(row) if row else None
 
+    def overlaps_time_off(self, employee_id, date):
+        """Checks if the employee has a time-off request overlapping the given date."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT * FROM TimeOffRequests WHERE employee_id = ? AND start_date <= ? AND end_date >= ? AND status == 'Approved'",
+            (employee_id, date.isoformat(), date.isoformat())
+        )
+        row = cursor.fetchall()
+        return len(row) > 0
+
     # ==========================================
     # Availability Creation and Modification Methods
     # ==========================================

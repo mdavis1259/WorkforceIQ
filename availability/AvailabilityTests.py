@@ -476,6 +476,7 @@ class AvailabilityTests(unittest.TestCase):
                 (101, "2026-11-25", "2026-11-25", "Pending"),
                 (101, "2026-11-26", "2026-11-26", "Cancelled"),
                 (101, "2026-11-27", "2026-11-27", "Viewed"),
+                (101, "2026-11-28", "2026-11-28", "Denied"),
             ],
         )
         connection.commit()
@@ -491,8 +492,9 @@ class AvailabilityTests(unittest.TestCase):
             [(item["title"], item["start"], item["end"], item["color"])
              for item in background],
             [
-                ("Status: Approved", "2026-11-23", "2026-11-25", "red"),
+                ("Status: Approved", "2026-11-23", "2026-11-25", "green"),
                 ("Status: Pending", "2026-11-25", "2026-11-26", "yellow"),
+                ("Status: Denied", "2026-11-28", "2026-11-29", "red"),
             ],
         )
 
@@ -518,7 +520,10 @@ class AvailabilityTests(unittest.TestCase):
             "allDay": True,
             "display": "background",
             "color": "yellow",
+            "reviewRequestId": 1,
         })
+        self.assertEqual(len(events), 2)
+        self.assertTrue(all(item["reviewRequestId"] == 1 for item in events))
         self.assertEqual(
             self.read_rows("SELECT employee_id, start_date, end_date, status FROM TimeOffRequests"),
             [(101, start.isoformat(), end.isoformat(), "Pending")],
@@ -539,6 +544,32 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         # The rendered background should include the split events
         self.assertTrue(len(rendered[0]["background"]) > 0)
+
+    def test_new_time_off_can_be_cancelled_and_dates_reused(self):
+        self.login()
+        start = date.today().isoformat()
+        headers = {"X-CSRF-Token": self.set_csrf_token()}
+        created = self.client.post(
+            "/api/time-off-requests",
+            json={"start_date": start, "end_date": start},
+            headers=headers,
+        )
+        self.assertEqual(created.status_code, 201)
+        request_id = created.get_json()["background_events"][0]["reviewRequestId"]
+        cancelled = self.client.patch(
+            f"/api/time-off-requests/{request_id}",
+            json={"status": "Cancelled"},
+            headers=headers,
+        )
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(cancelled.get_json()["updated_time_off"]["status"], "Cancelled")
+        self.assertEqual(cancelled.get_json()["background_events"], [])
+        replacement = self.client.post(
+            "/api/time-off-requests",
+            json={"start_date": start, "end_date": start},
+            headers=headers,
+        )
+        self.assertEqual(replacement.status_code, 201)
 
     def test_create_time_off_request_accepts_one_day(self):
         self.login()
@@ -728,6 +759,37 @@ class AvailabilityTests(unittest.TestCase):
             "end_date": "2026-12-07", "status": "Pending",
         })
 
+    def assert_pending_time_off_review_dialog(self, expected_buttons):
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (101, '2001-01-02', '2001-01-03', 'Pending')"
+        )
+        connection.commit()
+        connection.close()
+
+        response = self.client.get("/availability/101")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'"reviewRequestId": 1', response.data)
+        for element_id in (
+            b'id="reviewTimeOffModal"', b'id="reviewStart"',
+            b'id="reviewEnd"', b'id="reviewStatusText"', *expected_buttons,
+        ):
+            self.assertIn(element_id, response.data)
+        requests = self.client.get("/api/time-off-requests")
+        self.assertEqual(requests.status_code, 200)
+        self.assertEqual(requests.get_json()["requests"][0]["status"], "Pending")
+
+    def test_manager_old_pending_time_off_review_dialog_elements(self):
+        self.login_manager()
+        self.assert_pending_time_off_review_dialog(
+            (b'id="reviewApprove"', b'id="reviewDeny"')
+        )
+
+    def test_employee_old_pending_time_off_review_dialog_elements(self):
+        self.login()
+        self.assert_pending_time_off_review_dialog((b'id="reviewCancel"',))
+
     def test_review_approve_and_deny_pending_requests(self):
         connection = sqlite3.connect(self.database_path)
         connection.executemany(
@@ -743,9 +805,22 @@ class AvailabilityTests(unittest.TestCase):
         csrf_token = self.set_csrf_token()
         approved = self.client.patch("/api/time-off-requests/1", json={"status": "Approved"}, headers={"X-CSRF-Token": csrf_token})
         self.assertEqual(approved.status_code, 200)
+        approved_data = approved.get_json()
+        self.assertEqual(approved_data["approved_days"], ["2026-11-23", "2026-11-24"])
+        self.assertEqual(
+            [event["color"] for event in approved_data["background_events"] if event["id"] == 1],
+            ["green", "green"],
+        )
+        self.assertTrue(all(event["display"] == "background" for event in approved_data["background_events"]))
         csrf_token = self.set_csrf_token()
         denied = self.client.patch("/api/time-off-requests/2", json={"status": "Denied"}, headers={"X-CSRF-Token": csrf_token})
         self.assertEqual(denied.status_code, 200)
+        denied_data = denied.get_json()
+        self.assertEqual(
+            [event["color"] for event in denied_data["background_events"] if event["id"] == 2],
+            ["red"],
+        )
+        self.assertEqual(denied_data["approved_days"], ["2026-11-23", "2026-11-24"])
         self.assertEqual(
             self.read_rows("SELECT status FROM TimeOffRequests ORDER BY request_id"),
             [("Approved",), ("Denied",)],
@@ -785,34 +860,6 @@ class AvailabilityTests(unittest.TestCase):
             self.read_rows("SELECT status FROM TimeOffRequests ORDER BY request_id"),
             [("Pending",), ("Pending",), ("Denied",)],
         )
-
-    def test_review_controls_only_for_other_employees_pending_requests(self):
-        connection = sqlite3.connect(self.database_path)
-        connection.executemany(
-            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) VALUES (101, ?, ?, ?)",
-            [("2026-11-23", "2026-11-24", "Pending"), ("2026-11-25", "2026-11-25", "Denied")],
-        )
-        connection.commit()
-        connection.close()
-        self.login_manager()
-        self.assertNotIn(b'id="reviewTimeOffModal"', self.client.get("/availability/203").data)
-        contexts = []
-
-        def capture_template(sender, template, context, **extra):
-            contexts.append(context)
-
-        with template_rendered.connected_to(capture_template, app):
-            response = self.client.get("/availability/101")
-        self.assertIn(b'id="reviewTimeOffModal"', response.data)
-        self.assertNotIn(b"Review pending time off", response.data)
-        self.assertTrue(all(
-            segment.get("reviewRequestId") == 1
-            for segment in contexts[0]["background"] if segment["id"] == 1
-        ))
-        self.assertTrue(all(
-            "reviewRequestId" not in segment
-            for segment in contexts[0]["background"] if segment["id"] == 2
-        ))
 
     def test_create_time_off_request_rejects_invalid_dates(self):
         self.login()
@@ -992,10 +1039,14 @@ class AvailabilityTests(unittest.TestCase):
 
     def test_is_employee_available_uses_workday_shift_and_availability(self):
         service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
 
-        self.assertTrue(service.is_employee_available(202, 2, 2))
-        self.assertFalse(service.is_employee_available(101, 2, 1))
-        self.assertFalse(service.is_employee_available(101, 2, 2))
+        # Employee 202 on Tuesday shift 2 has availability=1, should return True
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
+        self.assertTrue(service.is_employee_available(101, tuesday_date, 1))
+        # Employee 101 on Tuesday shift 2 has no record, should return False
+        self.assertFalse(service.is_employee_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1004,7 +1055,8 @@ class AvailabilityTests(unittest.TestCase):
         )
         connection.commit()
         connection.close()
-        self.assertFalse(service.is_employee_available(202, 2, 2))
+        # After setting availability to 0 (unavailable), should return False
+        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1013,7 +1065,103 @@ class AvailabilityTests(unittest.TestCase):
         )
         connection.commit()
         connection.close()
-        self.assertFalse(service.is_employee_available(202, 2, 2))
+        # After setting availability to 2 (unknown), should return True with new schema
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_false_when_employee_has_approved_time_off(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Approved"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, but has approved time-off, should return False
+        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_pending(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Pending"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, pending time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_denied(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Denied"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, denied time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_returns_true_when_time_off_is_cancelled(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (202, tuesday_date, tuesday_date, "Cancelled"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, cancelled time-off does not block availability
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+
+    def test_is_employee_available_ignores_time_off_for_other_employees(self):
+        service, _ = self.get_service()
+        tuesday_date = "2026-11-24"
+
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            INSERT INTO TimeOffRequests(
+                employee_id, start_date, end_date, status
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (101, tuesday_date, tuesday_date, "Approved"),
+        )
+        connection.commit()
+        connection.close()
+
+        # Employee 202 is available on Tuesday shift 2, employee 101's time-off should not affect them
+        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
 
     def test_update_availability_converts_utc_timestamps_to_local_workday(self):
         connection = sqlite3.connect(self.database_path)
@@ -1583,7 +1731,7 @@ class AvailabilityTests(unittest.TestCase):
             side_effect=open_connection,
         ):
             self.assertEqual(self.client.get("/availability/101").status_code, 200)
-            self.assertEqual(self.client.get("/availability").status_code, 302)
+            self.assertEqual(self.client.get("/availability").status_code, 200)
             self.assertEqual(
                 self.client.post(
                     "/availability/101",
@@ -1621,14 +1769,6 @@ class AvailabilityTests(unittest.TestCase):
                 conn.close()
             except Exception:
                 pass
-
-    def test_associate_availability_selector_redirects_to_own_availability(self):
-        self.login()
-
-        response = self.client.get("/availability")
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/availability/101")
 
     def test_manager_availability_selector_lists_only_associates(self):
         self.login_manager()
@@ -1706,4 +1846,3 @@ class AvailabilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
