@@ -10,10 +10,14 @@
     <!-- Page Header -->
 
     <div class="mb-4">
+        {% if can_manage_schedule %}
         <h1>Schedule Workbench</h1>
         <p class="text-muted">
             Generate, review, edit, and approve weekly schedules.
         </p>
+        {% else %}
+        <h1>My Schedule</h1>
+        {% endif %}
     </div>
 
     <!-- Week Selection -->
@@ -58,7 +62,7 @@
     </div>
 
     <!-- Forecast Status -->
-
+    {% if can_manage_schedule %}
     <div class="card shadow-sm mb-4">
 
         <div class="card-header">
@@ -112,9 +116,10 @@
         </div>
 
     </div>
+    {% endif %}
 
     <!-- Schedule Summary -->
-
+    {% if can_manage_schedule %}
     <div class="card shadow-sm mb-4">
 
         <div class="card-header">
@@ -171,13 +176,14 @@
         </div>
 
     </div>
+    {% endif %} 
 
     <!-- Actions -->
-
+    {% if can_manage_schedule %}
     <div class="card shadow-sm mb-4">
 
         <div class="card-body text-end">
-            <p>DEBUG: {{ schedule.status }}</p>
+            
             <button
                 class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
                 id="generateScheduleBtn">
@@ -193,6 +199,7 @@
         </div>
 
     </div>
+    {% endif %}
 
     <!-- Calendar -->
 
@@ -363,12 +370,13 @@
                     Cancel
                 </button>
 
+                {% if can_manage_schedule %}
                 <button
                     class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
                     id="saveAssignmentBtn">
                     Save Changes
                 </button>
-
+                {% endif %}
             </div>
 
         </div>
@@ -382,6 +390,8 @@
 
 <script>
 const csrfToken = "{{ csrf_token() }}";
+
+const canManageSchedule = {{ "true" if can_manage_schedule else "false" }};
 
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -441,6 +451,11 @@ document.addEventListener("DOMContentLoaded", function () {
  let currentShiftData = null;
 
 function populateModal(data) {
+    if (!canManageSchedule) {
+        document.querySelectorAll("#assignmentTableBody select").forEach(select => {
+            select.disabled = true;
+        });
+    }
 
     document.getElementById("shiftTitle").textContent = data.shift_name;
     document.getElementById("shiftDate").textContent = data.schedule_date;

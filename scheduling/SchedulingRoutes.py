@@ -265,7 +265,7 @@ def schedule_workbench():
             if schedule:
 
                 assignments = service.get_shift_assignments(schedule["schedule_id"])
-        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today)
+        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today, can_manage_schedule=(current_user.system_role_id >= 2))
     
     finally:
         if conn:
