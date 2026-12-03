@@ -8,11 +8,12 @@ availability module. The four loaders are injectable so tests use fakes.
 
 class AssistantData:
     def __init__(self, load_employees, load_roles, load_qualifications,
-                 load_availability):
+                 load_availability, load_shifts=None):
         self._employees = load_employees
         self._roles = load_roles
         self._qualifications = load_qualifications
         self._availability = load_availability
+        self._shifts = load_shifts
 
     def employees(self):
         return [e for e in self._employees() if e.active]
@@ -25,7 +26,12 @@ class AssistantData:
                 for q in self._qualifications()}
 
     def shift_names(self):
-        """{shift_id: shift_name} for shifts that have availability rows."""
+        """{shift_id: shift_name}. Read from the Shifts table when a shift
+        loader is given, so a shift is known even before anyone has saved
+        availability for it; otherwise from availability rows."""
+        if self._shifts is not None:
+            return {row["shift_id"]: row["shift_name"]
+                    for row in self._shifts()}
         return {row["shift_id"]: row["shift_name"]
                 for row in self._availability()}
 
@@ -51,10 +57,29 @@ def build_default_data():
         finally:
             connection.close()
 
+    def load_shifts():
+        from forecasting.ForecastRepository import ForecastRepository
+        from forecasting.ForecastService import ForecastService
+        from scheduling.SchedulingRepository import SchedulingRepository
+        from scheduling.SchedulingService import SchedulingService
+        connection = get_db_connection()
+        try:
+            employee_service = EmployeeService(EmployeeRepository(connection))
+            availability_service = AvailabilityService(
+                AvailabilityRepository(connection), employee_service)
+            scheduling_service = SchedulingService(
+                SchedulingRepository(connection), employee_service,
+                ForecastService(ForecastRepository(connection)),
+                availability_service)
+            return [dict(row) for row in scheduling_service.list_shifts()]
+        finally:
+            connection.close()
+
     return AssistantData(
         load_employees=lambda: with_service(lambda es, _: es.list_employees()),
         load_roles=lambda: with_service(lambda es, _: es.list_roles()),
         load_qualifications=lambda: with_service(
             lambda es, _: es.list_qualifications()),
         load_availability=lambda: with_service(lambda _, avs: avs.get_availability()),
+        load_shifts=load_shifts,
     )
