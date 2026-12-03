@@ -1,0 +1,691 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<div class="container-fluid">
+
+    <!-- Page Header -->
+
+    <div class="mb-4">
+        {% if can_manage_schedule %}
+        <h1>Schedule Workbench</h1>
+        <p class="text-muted">
+            Generate, review, edit, and approve weekly schedules.
+        </p>
+        {% else %}
+        <h1>My Schedule</h1>
+        {% endif %}
+    </div>
+
+    <!-- Week Selection -->
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            Week Selection
+        </div>
+
+        <div class="card-body">
+
+            <div class="row align-items-end">
+
+                <div class="col-md-4">
+
+                    <label class="form-label">
+                        Week Start Date
+                    </label>
+
+                    <input
+                        type="date"
+                        id="weekStart"
+                        class="form-control"
+                        value="{{ week_start }}"
+                    >
+
+                </div>
+
+                <div class="col-md-2">
+
+                    <button
+                        class="btn btn-outline-primary w-100"
+                        onclick="loadWeek()">
+                        Load Week
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Forecast Status -->
+    {% if can_manage_schedule %}
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            Forecast Status
+        </div>
+
+        <div class="card-body">
+
+            <div class="row text-center">
+
+                <div class="col-md-3">
+                    <h6>Status</h6>
+                    {% if forecast_status == "approved" %}
+                    <div class="text-success">
+                        Approved ✅
+                    </div>
+                    {% elif forecast_status == "partial" %}
+                    <div class="text-warning">
+                        Partially Approved ⚠️
+                    </div>
+                    {% else %}
+                    <div class="text-danger">
+                        Missing ❌
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-3">
+                    <h6>Projected Sales</h6>
+                    <div class="fs-5">
+                        ${{ "{:,.2f}".format(forecast_summary.projected_sales if forecast_summary else 0) }}
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <h6>Required Labor Hours</h6>
+                    <div class="fs-5">
+                        {{ forecast_summary.required_labor_hours }}
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <h6>Labor Budget</h6>
+                    <div class="fs-5">
+                        ${{ "{:,.2f}".format(forecast_summary.labor_budget) }}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+    {% endif %}
+
+    <!-- Schedule Summary -->
+    {% if can_manage_schedule %}
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            Schedule Summary
+        </div>
+
+        <div class="card-body">
+
+            <div class="row text-center">
+
+                <div class="col-md-2">
+                    <h6>Status</h6>
+                        {% if schedule and schedule.status == "Approved" %}
+                            <div class="text-success">
+                                Approved ✅
+                            </div>
+                        {% else %}
+                            <div class="text-danger">
+                                Draft 🔴
+                            </div>
+                        {% endif %}                    
+                </div>
+
+                <div class="col-md-2">
+                    <h6>Unfilled Slots</h6>
+                    <div class="fs-5 text-warning">
+                        2
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <h6>Projected Labor Cost</h6>
+                    <div class="fs-5">
+                        $6,200
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <h6>Budget</h6>
+                    <div class="fs-5">
+                        $6,860
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <h6>Variance</h6>
+                    <div class="fs-5 text-success">
+                        +$660
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+    {% endif %} 
+
+    <!-- Actions -->
+    {% if can_manage_schedule %}
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-body text-end">
+            
+            <button
+                class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
+                id="generateScheduleBtn">
+                Generate Draft Schedule
+            </button>
+
+            <button
+                class="btn btn-success {% if schedule and schedule.status == 'Approved' %} read-only-button{% endif %}"
+                id="approveScheduleBtn">
+                Approve Schedule
+            </button>
+
+        </div>
+
+    </div>
+    {% endif %}
+
+    <!-- Calendar -->
+
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            Weekly Schedule
+        </div>
+
+        <div class="card-body">
+
+            <div id="calendar"></div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Shift Modal -->
+
+<div
+    class="modal fade"
+    id="shiftModal"
+    tabindex="-1">
+
+    <div class="modal-dialog modal-lg">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <div>
+
+                    <h4 id="shiftTitle">
+                        Shift Details
+                    </h4>
+
+                    <small id="shiftDate">
+                        Monday, November 16, 2026
+                    </small>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <!-- Shift Status -->
+
+                <div class="card mb-3">
+
+                    <div class="card-header">
+                        Shift Summary
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="row text-center">
+
+                            <div class="col">
+                                <h6>Status</h6>
+                                <div>
+                                    Draft
+                                </div>
+                            </div>
+
+                            <div class="col">
+                                <h6>Required</h6>
+                                <div id="requiredCount"></div>
+                            </div>
+
+                            <div class="col">
+                                <h6>Assigned</h6>
+                                <div id="assignedCount"></div>
+                            </div>
+
+                            <div class="col">
+                                <h6>Open Slots</h6>
+                                <div id="openSlots" class="text-warning"></div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Assignments -->
+
+                <div class="card mb-3">
+
+                    <div class="card-header">
+                        Assignments
+                    </div>
+
+                    <div class="card-body">
+
+                        <table class="table">
+
+                            <thead>
+
+                                <tr>
+                                    <th>Role</th>
+                                    <th>Employee</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="assignmentTableBody">
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <!-- Labor Analysis -->
+
+                <div class="card">
+
+                    <div class="card-header">
+                        Labor Analysis
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="row text-center">
+
+                            <div class="col">
+                                <h6>Hours</h6>
+                                <div>16</div>
+                            </div>
+
+                            <div class="col">
+                                <h6>Cost</h6>
+                                <div>$248</div>
+                            </div>
+
+                            <div class="col">
+                                <h6>Variance</h6>
+                                <div class="text-success">
+                                    +$52
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                {% if can_manage_schedule %}
+                <button
+                    class="btn btn-primary {% if schedule and schedule.status == 'Approved' %}read-only-button{% endif %}"
+                    id="saveAssignmentBtn">
+                    Save Changes
+                </button>
+                {% endif %}
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<script>
+const csrfToken = "{{ csrf_token() }}";
+
+const canManageSchedule = {{ "true" if can_manage_schedule else "false" }};
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const calendarEl =
+        document.getElementById("calendar");
+
+    const calendar =
+        new FullCalendar.Calendar(calendarEl, {
+
+            initialView: "timeGridWeek",
+
+            initialDate: "{{ week_start if week_start else today }}",
+
+            height: "auto",
+
+            headerToolbar: {
+                left: "prev,next today",
+                center: "title",
+                right: "timeGridWeek,dayGridMonth"
+            },
+
+            events: `/api/schedules/events?schedule_id={{ schedule.schedule_id }}`,
+
+            eventClick: async function(info) {
+
+                console.log("Event clicked:", info.event);
+
+                const shiftId = info.event.id;
+
+                const scheduleId = info.event.extendedProps.scheduleId;
+
+                const workdayId = info.event.extendedProps.workdayId;
+
+                const scheduleDate = info.event.extendedProps.scheduleDate;
+
+                const response = await fetch(
+                    `/api/schedules/shifts/${shiftId}`
+                    + `?schedule_id=${scheduleId}`
+                    + `&workday_id=${workdayId}`
+                    + `&schedule_date=${scheduleDate}`
+                );
+
+                const data = await response.json();
+
+                populateModal(data);
+
+                const modal = new bootstrap.Modal(document.getElementById("shiftModal"));
+
+                modal.show();
+            }
+
+        });
+
+    calendar.render();
+});
+
+ let currentShiftData = null;
+
+function populateModal(data) {
+    if (!canManageSchedule) {
+        document.querySelectorAll("#assignmentTableBody select").forEach(select => {
+            select.disabled = true;
+        });
+    }
+
+    document.getElementById("shiftTitle").textContent = data.shift_name;
+    document.getElementById("shiftDate").textContent = data.schedule_date;
+    document.getElementById("requiredCount").textContent = data.required_count;
+    document.getElementById("assignedCount").textContent = data.assigned_count;
+    document.getElementById("openSlots").textContent = data.open_slots;
+
+    currentShiftData = data;
+    refreshAssignments(data);
+
+    const approved = data.schedule_status === "Approved";
+    if (approved) {
+        document.getElementById("saveAssignmentBtn").classList.add("read-only");
+        document.querySelectorAll("#assignmentTableBody select").forEach(select => {
+            select.classList.add("read-only");
+            select.addEventListener("mousedown", event => event.preventDefault());
+        });
+    }
+   
+};
+
+function refreshAssignments(data) {
+
+    const tbody = document.getElementById("assignmentTableBody");
+
+    tbody.innerHTML = "";
+
+    const selectedEmployees = new Set();
+
+    // Track currently selected employees
+    document
+        .querySelectorAll("#assignmentTableBody select")
+        .forEach(select => {
+
+            if (select.value) {
+                selectedEmployees.add(
+                    Number(select.value)
+                );
+            }
+        });
+
+    for (const requirement of data.requirements) {
+
+        const assignedForRole = data.assignments.filter(
+            a => Number(a.role_id) === Number(requirement.role_id)
+        );
+
+        for (let i = 0; i < requirement.required_count; i++) {
+
+            const assignment = assignedForRole[i];
+
+            const row = document.createElement("tr");
+
+            row.dataset.roleId = requirement.role_id;
+
+            row.dataset.slot = i;
+
+            const roleCell = document.createElement("td");
+
+            roleCell.textContent = requirement.role_name;
+
+            const employeeCell = document.createElement("td");
+
+            const select = document.createElement("select");
+
+            select.className = "form-select";
+
+            const emptyOption = document.createElement("option");
+
+            emptyOption.value = "";
+            emptyOption.textContent = "-- Unassigned --";
+
+            select.appendChild(emptyOption);
+
+            const candidates = data.available_employees.filter(employee => 
+                    Number(employee.role_id) === Number(requirement.role_id));
+
+            candidates.forEach(employee => {
+
+                const option = document.createElement("option");
+
+                option.value = employee.employee_id;
+
+                option.textContent = employee.employee_name;
+
+                if (assignment && Number(assignment.employee_id) === Number(employee.employee_id)) {
+                    option.selected = true;
+                }
+
+                select.appendChild(option);
+            });
+
+            employeeCell.appendChild(select);
+
+            row.appendChild(roleCell);
+            row.appendChild(employeeCell);
+
+            tbody.appendChild(row);
+        }
+    }
+};
+
+function gatherAssignments() {
+
+    const assignments = [];
+
+    document.querySelectorAll("#assignmentTableBody tr").forEach(row => {
+
+        const roleId = row.dataset.roleId;
+
+        const employeeId = row.querySelector("select").value;
+
+        if (employeeId) {
+            assignments.push({ 
+                role_id: roleId, 
+                employee_id: employeeId 
+            });
+        }
+        
+    });
+
+    return assignments
+};
+
+document.getElementById("saveAssignmentBtn").addEventListener("click", async () => {
+    const assignments = gatherAssignments();
+    console.table(assignments);
+
+    const payload = {
+        schedule_id: currentShiftData.schedule_id,
+        shift_id: currentShiftData.shift_id,
+        schedule_date: currentShiftData.schedule_date,
+        assignments: gatherAssignments()
+    };
+
+    console.log(JSON.stringify(payload, null, 2));
+
+    const response = await fetch(`/api/schedules/shifts/${currentShiftData.shift_id}/assignments`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+            },
+            body: JSON.stringify(payload)
+        }
+    );
+
+    if (response.ok) {
+        alert("Assignments saved.")
+
+        const modal = bootstrap.Modal.getInstance(document.getElementById("shiftModal"));
+        modal.hide();
+        
+
+    } else {
+        alert("Failed to save assignments.")
+    }
+});
+
+function loadWeek() {
+    const weekStart = document.getElementById("weekStart").value;
+
+    if (!weekStart) {
+        return;
+    }
+
+    window.location = `/schedule?week_start=${weekStart}`;
+};
+
+document.getElementById("generateScheduleBtn")
+        .addEventListener(
+            "click", 
+            async() => {
+                const payload = {
+                    week_start: 
+                        document.getElementById(
+                            "weekStart"
+                        ).value
+                };
+
+                const response = 
+                    await fetch(
+                        "/api/schedules/generate", 
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-CSRF-Token": csrfToken
+                            },
+                            body: JSON.stringify(payload)
+                        }
+                    );
+
+                if (response.ok) {
+                    
+                    window.location.reload();
+                
+                } else {
+                    alert(
+                        "Schedule generation failed."
+                    );
+                }
+            }
+        );
+
+document.getElementById("approveScheduleBtn").addEventListener("click", async () => {
+
+    const payload = {
+        week_start: document.getElementById("weekStart").value
+    };
+
+    const response = await fetch("/api/schedules/approve",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+            },
+            body: JSON.stringify(payload)
+        }
+    );
+
+    if (response.ok) {
+        location.reload();
+    } else {
+        alert("Unable to approve schedule.");
+    }
+});
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}

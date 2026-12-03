@@ -139,11 +139,23 @@ class SchedulingTests(unittest.TestCase):
 
                 schedule_id INTEGER NOT NULL,
                 employee_id INTEGER NOT NULL,
+                employee_name TEXT,
                 role_id INTEGER NOT NULL,
+                role_name TEXT,
                 shift_id INTEGER NOT NULL,
 
                 schedule_date TEXT NOT NULL,
                 hours REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS EmployeeQualifications(
+                employee_id INTEGER NOT NULL,
+                qualification_id INTEGER NOT NULL,
+                PRIMARY KEY (employee_id, qualification_id),
+                CONSTRAINT fk_eq_employee
+                FOREIGN KEY (employee_id) REFERENCES Employees(employee_id),
+                CONSTRAINT fk_eq_qualification
+                FOREIGN KEY (qualification_id) REFERENCES Qualifications(qualification_id)
             );
 
             CREATE TABLE TimeOffRequests(
@@ -155,6 +167,17 @@ class SchedulingTests(unittest.TestCase):
                 FOREIGN KEY (employee_id) REFERENCES Employees(employee_id)
             );
             """
+        )
+
+        conn.executemany(
+            """
+            INSERT INTO EmployeeQualifications (employee_id, qualification_id) 
+            VALUES (?, ?)""",
+            [
+                (1, 1), (1, 2),
+                (2, 1), (2, 2), (2, 3), (2, 4),
+                (3, 5)
+            ]
         )
 
         conn.executemany(
@@ -294,88 +317,6 @@ class SchedulingTests(unittest.TestCase):
         conn.close()
 
         return rows
-
-    # ==================================
-    # SHIFT CRUD
-    # ==================================
-
-    def test_create_shift_persists_record(self):
-
-        service, conn = self.get_service()
-
-        try:
-
-            service.create_shift(
-                "Evening Shift",
-                "16:00",
-                "22:00"
-            )
-
-        finally:
-
-            conn.close()
-
-        self.assertEqual(
-            self.read_rows(
-                """
-                SELECT shift_name
-                FROM Shifts
-                WHERE shift_name = ?
-                """,
-                ("Evening Shift",)
-            ),
-            [("Evening Shift",)]
-        )
-
-    def test_update_shift_updates_record(self):
-
-        service, conn = self.get_service()
-
-        try:
-
-            service.update_shift(
-                1,
-                "Updated Shift",
-                "09:00",
-                "17:00"
-            )
-
-        finally:
-
-            conn.close()
-
-        self.assertEqual(
-            self.read_rows(
-                """
-                SELECT shift_name
-                FROM Shifts
-                WHERE shift_id = 1
-                """
-            ),
-            [("Updated Shift",)]
-        )
-
-    def test_delete_shift_removes_record(self):
-
-        service, conn = self.get_service()
-
-        try:
-
-            service.delete_shift(1)
-
-        finally:
-
-            conn.close()
-
-        self.assertEqual(
-            self.read_rows(
-                """
-                SELECT *
-                FROM Shifts
-                """
-            ),
-            []
-        )
 
     # ==================================
     # STAFFING REQUIREMENTS
@@ -518,7 +459,7 @@ class SchedulingTests(unittest.TestCase):
             with self.assertRaises(
                 ValidationError
             ):
-                service.create_shift(
+                service.availability_service.create_shift(
                     "",
                     "08:00",
                     "16:00"
@@ -548,32 +489,6 @@ class SchedulingTests(unittest.TestCase):
 
             conn.close()
 
-    def test_workday_configuration_persists(self):
-
-        service, conn = self.get_service()
-
-        try:
-
-            service.update_workday(
-                1,
-                False
-            )
-
-        finally:
-
-            conn.close()
-
-        self.assertEqual(
-            self.read_rows(
-                """
-                SELECT active
-                FROM Workdays
-                WHERE workday_id = 1
-                """
-            ),
-            [(0,)]
-        )
-
     def test_create_schedule_persists_record(self):
 
         service, conn = self.get_service()
@@ -595,7 +510,7 @@ class SchedulingTests(unittest.TestCase):
             [("2026-11-09",)]
         )
 
-    def test_get_schedule_returns_schedule(self):
+    def test_get_week_returns_schedule(self):
 
         service, conn = self.get_service()
 
@@ -603,16 +518,16 @@ class SchedulingTests(unittest.TestCase):
 
             service.create_schedule("2026-11-09")
 
-            schedule = service.get_schedule("2026-11-09")
+            schedule = service.get_week("2026-11-09")
         
         finally:
             conn.close()
 
         self.assertIsNotNone(schedule)
 
-        self.assertEqual(schedule["week_start"], "2026-11-09")
+        self.assertEqual(schedule.week_start, "2026-11-09")
     
-    def test_create_assignment_persists_record(self):
+    def test_create_shift_assignment_persists_record(self):
         
         service, conn = self.get_service()
 
@@ -620,8 +535,8 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -642,7 +557,7 @@ class SchedulingTests(unittest.TestCase):
             [(101,)]
         )
 
-    def test_get_assignments_returns_rows(self):
+    def test_get_shift_assignments_returns_rows(self):
         
         service, conn = self.get_service()
 
@@ -650,8 +565,8 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -659,7 +574,7 @@ class SchedulingTests(unittest.TestCase):
                 8
             )
 
-            assignments = service.get_assignments(schedule["schedule_id"])
+            assignments = service.get_shift_assignments(schedule.schedule_id)
         
         finally:
             conn.close()
@@ -681,7 +596,7 @@ class SchedulingTests(unittest.TestCase):
 
         self.assertIsNotNone(schedule)
 
-        self.assertEqual(schedule["week_start"], "2026-11-09")
+        self.assertEqual(schedule.week_start, "2026-11-09")
 
         self.assertEqual(
             self.read_rows(
@@ -693,7 +608,7 @@ class SchedulingTests(unittest.TestCase):
             [(1,)]
         )
 
-    def test_generate_week_creates_assignments(self):
+    def test_generate_week_creates_shift_assignments(self):
 
         service, conn = self.get_service()
 
@@ -710,8 +625,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                schedule.schedule_id
             )
 
         finally:
@@ -741,8 +656,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                schedule.schedule_id
             )
 
         finally:
@@ -765,7 +680,7 @@ class SchedulingTests(unittest.TestCase):
             1
         )
 
-    def test_generate_week_skips_role_with_no_qualified_employee(self):
+    def test_generate_week_skips_role_with_no_matching_employee(self):
 
         service, conn = self.get_service()
 
@@ -779,7 +694,7 @@ class SchedulingTests(unittest.TestCase):
                 1
             )
 
-            # Remove all managers
+            # Remove all employees assigned to Manager role
             conn.execute("""
                 DELETE FROM Employees
                 WHERE role_id = 2
@@ -790,8 +705,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                schedule.schedule_id
             )
 
         finally:
@@ -825,8 +740,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                schedule.schedule_id
             )
 
         finally:
@@ -846,7 +761,7 @@ class SchedulingTests(unittest.TestCase):
             service.create_staffing_requirement(1, 1, 1, 1)
 
             schedule, _ = service.generate_week("2026-11-09")
-            assignments = service.get_assignments(schedule["schedule_id"])
+            assignments = service.get_shift_assignments(schedule.schedule_id)
         finally:
             conn.close()
 
@@ -863,8 +778,8 @@ class SchedulingTests(unittest.TestCase):
             )
 
             # Employee already at max weekly hours
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -883,8 +798,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                generated_schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                generated_schedule.schedule_id
             )
 
         finally:
@@ -904,8 +819,8 @@ class SchedulingTests(unittest.TestCase):
 
             schedule = service.create_schedule("2026-11-09")
 
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -913,8 +828,8 @@ class SchedulingTests(unittest.TestCase):
                 8
             )
 
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -947,8 +862,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            service.create_assignment(
-                schedule["schedule_id"],
+            service.create_shift_assignment(
+                schedule.schedule_id,
                 101,
                 1,
                 1,
@@ -993,8 +908,8 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
-                generated_schedule["schedule_id"]
+            assignments = service.get_shift_assignments(
+                generated_schedule.schedule_id
             )
 
         finally:
@@ -1030,7 +945,7 @@ class SchedulingTests(unittest.TestCase):
                 "2026-11-09"
             )
 
-            assignments = service.get_assignments(
+            assignments = service.get_shift_assignments(
                 schedule["schedule_id"]
             )
 

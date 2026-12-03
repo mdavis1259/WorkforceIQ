@@ -1,6 +1,7 @@
 import uuid
 import hmac
 import secrets
+from datetime import (datetime, timedelta)
 from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint)
 from flask_login import (login_required, current_user)
 from functools import wraps
@@ -117,28 +118,45 @@ def _build_forecast_service():
 @manager_required
 def forecast():
 
+    if request.method == "POST":
+        week_start = request.form["week_start"]
+
+        return redirect(url_for("forecast.forecast", week_start=week_start))
+
     conn = None
 
     try:
         service, conn = _build_forecast_service()
 
-        forecasts = []
+        selected_week_start = request.args.get("week_start")
+        labor_percent = session.get("labor_percent")
+        uncertainty = session.get("uncertainty")
 
-        if request.method == "POST":
-            
-            week_start = request.form["week_start"]
 
-            forecasts = service.generate_forecast(week_start)
+        # First visit to page
+        if not selected_week_start:
+            forecasts = []
 
-        else:
+            return render_template("forecast.html", forecasts=forecasts, selected_week_start="", labor_percent=labor_percent, uncertainty=uncertainty)
 
-            forecasts = service.generate_forecast()
+        # Retrieve selected forecast period
+        start_date = datetime.strptime(selected_week_start, "%Y-%m-%d")
+
+        end_date = (start_date + timedelta(days=13)).strftime("%Y-%m-%d")
+
+        forecasts = service.get_range(selected_week_start, end_date)
+
+        expected_days = 14
+
+        if len(forecasts) < expected_days:
+            service.generate_forecast(selected_week_start)
+            forecasts = service.get_range(selected_week_start, end_date)
+
+        return render_template("forecast.html", forecasts=forecasts, selected_week_start=selected_week_start, labor_percent=labor_percent, uncertainty=uncertainty)
 
     finally:
         if conn:
             conn.close()
-
-    return render_template("forecast.html", forecasts=forecasts)
 
 @forecasting_bp.route(
     "/forecast/update",
@@ -170,7 +188,7 @@ def update_forecast():
         conn.close()
 
     return redirect(
-        url_for("forecast.forecast")
+        url_for("forecast.forecast", week_start=request.form["week_start"])
     )
 
 @forecasting_bp.route(
@@ -183,7 +201,7 @@ def recalculate_forecast():
 
     print(request.form)
 
-    labor_target_percent = float(request.form["labor_target_percent"])
+    labor_percent = float(request.form["labor_percent"])
 
     uncertainty = float(request.form["uncertainty"])
 
@@ -192,19 +210,22 @@ def recalculate_forecast():
     try:
         service, conn = _build_forecast_service()
 
-        service.update_draft_forecasts(labor_target_percent=labor_target_percent, uncertainty=uncertainty)
+        service.update_draft_forecasts(labor_percent=labor_percent, uncertainty=uncertainty)
 
-        service.generate_draft_forecast(labor_target_percent=labor_target_percent, uncertainty=uncertainty)
+        service.generate_draft_forecast(labor_percent=labor_percent, uncertainty=uncertainty)
+
+        session["labor_percent"] = labor_percent
+        session["uncertainty"] = uncertainty
 
     finally:
         if conn:
             conn.close()
 
-    return redirect(url_for("forecast.forecast"))
+    return redirect(url_for("forecast.forecast", week_start=request.form["week_start"]))
 
 @forecasting_bp.route(
     "/forecast/approve",
-    methods=["POST"]
+    methods=["GET", "POST"]
 )
 @login_required
 @manager_required
@@ -214,15 +235,21 @@ def approve_forecast():
 
     try:
         service, conn = _build_forecast_service()
-        
-        forecast_id = int(request.form["forecast_id"])
+
+        forecast_id = request.form.get("forecast_id")
+
+        if not forecast_id or forecast_id == "None":
+            
+            raise ValueError("Forecast ID missing from approve request")
+
+        forecast_id = int(forecast_id)
 
         service.approve_forecast(forecast_id)
     finally:
         if conn:
             conn.close()
 
-    return redirect(url_for("forecast.forecast"))
+    return redirect(url_for("forecast.forecast", week_start=request.form["week_start"]))
 
 @forecasting_bp.route(
     "/api/forecasts/submit", methods=["POST"]

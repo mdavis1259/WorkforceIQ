@@ -53,10 +53,6 @@ class InvalidStateError(Exception):
     """Resource is in an invalid state for the operation."""
     pass
 
-class RuleViolationError(Exception):
-    """Scheduling operation violates one or more business rules."""
-    pass
-
 class InsufficientHistoryError(Exception):
     """Forecasting has fewer than 8 weeks of historical data."""
 
@@ -67,3 +63,22 @@ class InsufficientHistoryError(Exception):
         self.code = "INSUFFICIENT_HISTORY"
         self.message = "Not enough data to process the request."
         self.details = details or {}
+
+class ForecastMissingError(Exception):
+    """The week selected for Scheduling is missing an approved Forecast."""
+
+    def __init__(self, details=None):
+        super().__init__("The week selected is missing an approved forecast.")
+
+        self.error = True
+        self.code = "FORECAST_MISSING"
+        self.message("The week selected is missing an approved forecast.")
+        self.details = details or {}
+
+class RuleViolationError(Exception):
+    """Scheduling operation violates one or more business rules."""
+    def __init__(self, message, details=None):
+        super().__init__(message)
+        self.details = details or []
+        
+

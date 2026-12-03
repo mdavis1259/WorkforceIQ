@@ -11,6 +11,5 @@ class Shift:
     required_fields = {
         "shift_name",
         "start_time",
-        "end_time",
-        "shift_id"
+        "end_time"
     }

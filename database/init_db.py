@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS Forecasts(
     projected_sales_high REAL NOT NULL,
     required_labor_hours REAL,
     labor_budget REAL NOT NULL,
+    labor_percent REAL NOT NULL DEFAULT 18.0,
+    uncertainty REAL NOT NULL DEFAULT 1.0,
     status TEXT NOT NULL DEFAULT 'Draft'
 )
 """)
@@ -176,12 +178,12 @@ CREATE TABLE IF NOT EXISTS Schedules(
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS ShiftAssignments(
     assignment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-
     schedule_id INTEGER NOT NULL,
     employee_id INTEGER NOT NULL,
+    employee_name TEXT NOT NULL,
     role_id INTEGER NOT NULL,
+    role_name TEXT NOT NULL,
     shift_id INTEGER NOT NULL,
-
     schedule_date TEXT NOT NULL,
     hours REAL NOT NULL,
 

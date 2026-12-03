@@ -318,6 +318,11 @@ tr:hover {
 /* ==========================
    UTILITIES
    ========================== */
+.read-only-button {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
 
 .container {
     max-width: 1400px;
