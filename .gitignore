@@ -24,7 +24,7 @@ instance/
 .pytest_cache/
 .coverage
 htmlcov/
-benchmarks/results/
+benchmarks/
 
 # OS Files
 .DS_Store
