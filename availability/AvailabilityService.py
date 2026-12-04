@@ -526,7 +526,7 @@ class AvailabilityService:
             self._convert_db_error(e, "retrieving availability for employee")
             
         if availability_obj is None:
-            return True # No availability record means the employee is available by default
+            return not overlaps_time_off
         if availability_obj.availability is None:
             raise InvalidStateError("Availability is not set for this shift")
         return availability_obj.availability != 0 and not overlaps_time_off

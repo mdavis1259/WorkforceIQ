@@ -276,16 +276,26 @@ class AvailabilityTests(unittest.TestCase):
             wednesday = "Who is available for morning shift on 2026-11-18?"
             qualified = "Who is qualified as Associate for morning shift on 2026-11-17?"
             self.assertIn(101, ask(tuesday))
-            self.assertNotIn(101, ask(wednesday))
+            self.assertIn(101, ask(wednesday))
             self.assertIn(101, ask(qualified))
             connection = sqlite3.connect(self.database_path)
             connection.execute(
+                "INSERT INTO EmployeeAvailability(employee_id, shift_id, workday_id, availability) "
+                "VALUES (101, 1, 3, 0)"
+            )
+            connection.commit()
+            self.assertNotIn(101, ask(wednesday))
+            connection.execute(
+                "DELETE FROM EmployeeAvailability WHERE employee_id = 101 AND shift_id = 1 AND workday_id = 3"
+            )
+            connection.execute(
                 "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
-                "VALUES (101, '2026-11-17', '2026-11-17', 'Approved')"
+                "VALUES (101, '2026-11-17', '2026-11-18', 'Approved')"
             )
             connection.commit()
             connection.close()
             self.assertNotIn(101, ask(tuesday))
+            self.assertNotIn(101, ask(wednesday))
             self.assertNotIn(101, ask(qualified))
 
     def test_availability_snapshot_matches_individual_checks(self):
@@ -311,7 +321,7 @@ class AvailabilityTests(unittest.TestCase):
         expected = {employee_id: service.is_employee_available(employee_id, day, 1)
                     for employee_id in ids}
         self.assertEqual(expected, {101: True, 202: False, 203: False,
-                                    204: True, 999: False})
+                                    204: True, 999: True})
         statements = []
         conn.set_trace_callback(statements.append)
         snapshot = service.get_availability_snapshot(day, 1)
@@ -323,6 +333,33 @@ class AvailabilityTests(unittest.TestCase):
             service.is_employee_available(101, "2026-11-18", 1, snapshot=snapshot)
         with self.assertRaises(ValueError):
             service.is_employee_available(101, day, 2, snapshot=snapshot)
+
+    def test_availability_checks_missing_entries_and_approved_time_off(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.executemany(
+            "INSERT INTO EmployeeAvailability(employee_id, shift_id, workday_id, availability) "
+            "VALUES (?, 1, 3, ?)",
+            [(202, 0), (203, 1), (204, 2)],
+        )
+        connection.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, '2026-11-18', '2026-11-18', 'Approved')",
+            [(101,), (204,)],
+        )
+        connection.commit()
+        connection.close()
+
+        service, _ = self.get_service()
+        day = "2026-11-18"
+        expected = {101: False, 202: False, 203: True, 204: False, 999: True}
+        snapshot = service.get_availability_snapshot(day, 1)
+        for employee_id, available in expected.items():
+            with self.subTest(employee_id=employee_id):
+                self.assertEqual(service.is_employee_available(employee_id, day, 1), available)
+                self.assertEqual(
+                    service.is_employee_available(employee_id, day, 1, snapshot=snapshot),
+                    available,
+                )
 
     def read_rows(self, query, parameters=()):
         connection = sqlite3.connect(self.database_path)
@@ -1285,8 +1322,8 @@ class AvailabilityTests(unittest.TestCase):
         self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
         # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
         self.assertTrue(service.is_employee_available(101, tuesday_date, 1))
-        # Employee 101 on Tuesday shift 2 has no record, should return False
-        self.assertFalse(service.is_employee_available(101, tuesday_date, 2))
+        # A missing record defaults to available.
+        self.assertTrue(service.is_employee_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(

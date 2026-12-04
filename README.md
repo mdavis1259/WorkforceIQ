@@ -312,8 +312,8 @@ If the question is missing a detail, the assistant asks for it (for example, "Wh
 Llama 3.2 (through Ollama) only works out what the manager is asking. The answer itself always comes from the database and is re-checked against availability and qualification rules. If Ollama is not running or returns unusable output, a keyword parser answers the question and the page shows a notice that the AI model was not available.
 
 For a named shift and day, the assistant uses the availability service, which
-checks the matching weekday and approved time off. Under that service's current
-rules, an unset entry is treated as available; a missing entry is not.
+checks the matching weekday and approved time off. An unset or missing entry is
+treated as available unless the employee has approved time off for that date.
 The assistant loads a fresh, read-only snapshot for each availability-check
 pass rather than querying time off separately for every employee.
 
