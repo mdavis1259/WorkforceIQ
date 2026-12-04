@@ -363,7 +363,6 @@ class AvailabilityRepository:
         """Set the active status for a workday."""
         cursor = self.conn.cursor()
         cursor.execute("UPDATE Workdays SET active = ? WHERE workday_id = ?", (active, workday_id))
-        print("ROWS UPDATED:", cursor.rowcount)
         self.conn.commit()
 
     def get_workday_by_id(self, workday_id):

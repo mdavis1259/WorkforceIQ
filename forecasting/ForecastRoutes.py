@@ -199,8 +199,6 @@ def update_forecast():
 @manager_required
 def recalculate_forecast():
 
-    print(request.form)
-
     labor_percent = float(request.form["labor_percent"])
 
     uncertainty = float(request.form["uncertainty"])

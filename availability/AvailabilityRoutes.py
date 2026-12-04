@@ -369,7 +369,6 @@ def time_off_all():
                                    only_future=only_future, page=page, page_size=page_size,
                                    pages=pages, total=total)
     except Exception as e:
-        print(f"An error occurred: {type(e).__name__}: {str(e)}")
         return f"An error occurred: {str(e)}", 500
     finally:
         conn.close()

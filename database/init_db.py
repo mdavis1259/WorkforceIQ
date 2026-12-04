@@ -506,4 +506,4 @@ cursor.executemany(
 conn.commit()
 conn.close()
 
-print("WorkforceIQ proof-of-concept database created/updated.")
+print("WorkforceIQ database created/updated.")

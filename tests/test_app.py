@@ -277,9 +277,7 @@ class WorkforceIQTestCase(unittest.TestCase):
     # Check that the test profile can log in successfully
     def test_test_profile_can_log_in(self):
         response = self.login_as_test_user()
-
-        print(response.data.decode())
-
+        
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
 

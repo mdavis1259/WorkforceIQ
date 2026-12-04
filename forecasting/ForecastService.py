@@ -114,15 +114,6 @@ class ForecastService:
                 )
             )
 
-            print(
-                f"Date={forecast_date} "
-                f"LaborPercent={labor_percent} "
-                f"Uncertainty={uncertainty} "
-                f"Budget={labor_budget} "
-                f"Low={round(prediction - (standard_deviation * uncertainty), 2)} "
-                f"High={round(prediction + (standard_deviation * uncertainty), 2)}"
-            )
-
         return forecasts
 
     def generate_draft_forecast(self, labor_percent=18.0, uncertainty=1.0):
