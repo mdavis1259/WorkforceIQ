@@ -90,8 +90,13 @@ class RouteTestCase(unittest.TestCase):
         self.temp_directory.cleanup()
 
     def sign_in(self, username):
+        with self.client.session_transaction() as flask_session:
+            flask_session["csrf_token"] = TOKEN
         response = self.client.post(
-            "/login", data={"username": username, "password": PASSWORD})
+            "/login",
+            data={"username": username, "password": PASSWORD,
+                  "csrf_token": TOKEN},
+        )
         self.assertEqual(response.status_code, 302)
         with self.client.session_transaction() as flask_session:
             flask_session["csrf_token"] = TOKEN

@@ -105,8 +105,13 @@ class RouteTestCase(unittest.TestCase):
 
     # ----- helpers --------------------------------------------------
     def sign_in(self, username):
+        with self.client.session_transaction() as flask_session:
+            flask_session["csrf_token"] = TOKEN
         response = self.client.post(
-            "/login", data={"username": username, "password": PASSWORD})
+            "/login",
+            data={"username": username, "password": PASSWORD,
+                  "csrf_token": TOKEN},
+        )
         self.assertEqual(response.status_code, 302)
         with self.client.session_transaction() as flask_session:
             flask_session["csrf_token"] = TOKEN
@@ -131,6 +136,11 @@ class RouteTestCase(unittest.TestCase):
                 "preferred_hours_per_week": "32", "csrf_token": TOKEN}
         data.update(changes)
         return data
+
+    def sign_out(self):
+        with self.client.session_transaction() as flask_session:
+            csrf_token = flask_session["csrf_token"]
+        return self.client.post("/logout", data={"csrf_token": csrf_token})
 
 
 # ======================================================================
@@ -583,7 +593,7 @@ class PageTests(RouteTestCase):
         self.sign_in("assoc")
         self.assertEqual(self.client.get("/employees/3").status_code, 200)
         self.assertEqual(self.client.get("/employees/4").status_code, 403)
-        self.client.get("/logout")
+        self.sign_out()
         self.sign_in("manager")
         self.assertEqual(self.client.get("/employees/4").status_code, 200)
         self.assertEqual(self.client.get("/employees/999").status_code, 404)
