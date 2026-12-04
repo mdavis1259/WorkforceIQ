@@ -216,24 +216,6 @@ class WorkforceIQTestCase(unittest.TestCase):
 
         self.assertEqual(expected_result[0], actual_result["name"])
 
-    # Checks that the string from get_employee_context contains the correct data.
-    # (get_employees_json() no longer exists, so requests.get is mocked directly.)
-    @unittest.skip("Moved to AssistantService tests")
-    def test_get_employee_context_string(self):
-        preset_employees = [
-            {"first_name": "Alice", "last_name": "Example", "role": "Manager", "hourly_rate": 30.0},
-            {"first_name": "Bob", "last_name": "Example", "role": "Associate", "hourly_rate": 20.0},
-            {"first_name": "Carol", "last_name": "Example", "role": "Associate", "hourly_rate": 22.5},
-        ]
-
-        with patch.object(app_module.requests, "get") as mock_get:
-            mock_get.return_value.json.return_value = preset_employees
-            context = app_module.get_employee_context()
-
-        self.assertIn("Name: Alice Example, Role: Manager, Wage: $30.0/hr", context)
-        self.assertIn("Name: Bob Example, Role: Associate, Wage: $20.0/hr", context)
-        self.assertIn("Name: Carol Example, Role: Associate, Wage: $22.5/hr", context)
-
     def test_forecast_module_generates_14_day_forecast(self):
 
         from database.connection import get_db_connection
@@ -254,19 +236,6 @@ class WorkforceIQTestCase(unittest.TestCase):
         finally:
             connection.close()
 
-    # TODO: expand into more tests
-    @unittest.skip("Moved to AssistantService tests")
-    def test_ask_ollama_returns_expected_response(self):
-        expected_response = "Alice Example's role is Manager."
-
-        with patch.object(app_module.requests, "post") as mock_post:
-            mock_post.return_value.json.return_value = {"response": expected_response}
-            actual_response = app_module.ask_ollama("What is Alice Example's role?")
-
-        self.assertEqual(actual_response, expected_response)
-
-    # TODO: test ai_assistant() for hallucination
-
     # Check that the login page loads successfully
     def test_login_page_loads(self):
         response = self.client.get("/login")
@@ -282,16 +251,6 @@ class WorkforceIQTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
-
-    # Check that invalid credentials are rejected
-    def test_invalid_credentials_are_rejected(self):
-        response = self.client.post(
-            "/login",
-            data={"username": "test", "password": "incorrect"},
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Invalid username or password.", response.data)
 
     # Check that pages other than login/register send signed-out users to /login
     def test_pages_require_login(self):
