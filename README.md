@@ -170,6 +170,72 @@ Run User Management tests:
 python -m unittest user_management.UserTests -v
 ```
 
+## Performance benchmarks
+
+Run the opt-in benchmark from the project root:
+
+```bash
+python benchmarks.py
+```
+
+By default this tests database sizes of 500, 1,000, and 10,000 rows,
+with three measured repetitions per operation. To choose different sizes,
+repetitions, or an output folder:
+
+```bash
+python benchmarks.py --sizes 1000 5000 20000 --repeats 5 --output-dir benchmark_results
+```
+
+Each size must be between 21 and 1,000,000. The script creates a temporary
+database using the project's initializer and synthetic data; it does not modify
+the application database. Employees, users, availability entries, time-off
+requests, forecasts, schedules, and shift assignments each have the specified
+number of rows. Other tables retain the initializer's small seed data.
+
+The output folder contains a separate CSV for each registered module:
+authentication, employee management, availability, forecasting, scheduling,
+user management, and assistant. Existing CSVs with these names are overwritten.
+Each row contains the database size, operation, repetition, elapsed time in
+milliseconds, and HTTP status. In Excel, use a PivotTable to average
+`elapsed_ms` by `database_size` and `operation`, then insert a chart.
+Filter `result` to `ok` for timings. Failed samples include an error and
+continue to the next sample; failed warm-ups use iteration 0. Setup errors
+are recorded in `errors.csv`, and the program exits nonzero if any test fails.
+Availability includes the manager's all-time-off page. Assistant queries cover
+availability and two qualification or role lookups. Assistant rows also record
+the answer status, query type, and whether the keyword fallback was used
+(`assistant_degraded`); do not compare fallback and model timings as equivalent.
+
+The time-off page displays 25 requests per page by default. Its `page_size`
+query parameter accepts 1 through 100; page controls below the table retain the selected
+filters. Benchmarks measure the first page and check both its row count and
+the total number of matching requests, rather than rendering all requests.
+
+Measurements use Flask's in-process test client, with one unrecorded warm-up
+per operation. They include request processing and response generation, but not
+network or browser rendering time, database setup, login setup, result checking,
+or cleanup. Assistant queries use the application's configured local Ollama
+model when available, and otherwise its keyword fallback; model latency is
+included in their timings. The scaled records are synthetic, so results are not a
+substitute for production load testing. Runs with large sizes can be slow and
+memory-intensive; do not run the benchmark concurrently with the app or tests
+in the same Python process.
+
+To benchmark only the manager's time-off page, including failed requests:
+
+```bash
+python benchmark_time_off.py --sizes 500 1000 10000 --repeats 1 --timeout 120
+```
+
+This creates separate temporary databases and writes
+`benchmark_results/time_off_all.csv` incrementally. It records HTTP errors,
+unexpected row counts, worker failures and timeouts as well as successful
+timings. Each sample runs in a separate process, with a 120-second default
+timeout including login; timeout rows have no request timing. The process exits
+with a nonzero status if any sample fails. Unlike the full benchmark, these
+samples do not include an unrecorded warm-up.
+Use `--no-timeout` to wait indefinitely for each sample.
+
 ---
 
 # Continuous Integration
@@ -292,7 +358,8 @@ Open **AI Assistant** in the navigation bar. It is available to Managers and Adm
 
 Tips for good questions:
 
-- Name the day: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
+- Name the day for availability questions and qualification questions that name
+  a shift: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
 - Name the shift: the morning, afternoon, or evening shift.
 - Optionally name a role or qualification, such as Associate or First Aid / CPR.
 - Questions must be 3 to 500 characters.
@@ -310,6 +377,12 @@ If the question is missing a detail, the assistant asks for it (for example, "Wh
 ### How it works
 
 Llama 3.2 (through Ollama) only works out what the manager is asking. The answer itself always comes from the database and is re-checked against availability and qualification rules. If Ollama is not running or returns unusable output, a keyword parser answers the question and the page shows a notice that the AI model was not available.
+
+For a named shift and day, the assistant uses the availability service, which
+checks the matching weekday and approved time off. Under that service's current
+rules, an unset entry is treated as available; a missing entry is not.
+The assistant loads a fresh, read-only snapshot for each availability-check
+pass rather than querying time off separately for every employee.
 
 ---
 
@@ -376,7 +449,8 @@ Current limitations include:
 - Limited schedule optimization rules
 - Ongoing SDS feature implementation
 - AI Assistant budget answers compare the whole week's forecast budget with the cost of the saved assignments, so a partly filled schedule can look well under budget
-- AI Assistant availability matches the weekly shift pattern, not individual dates
+- AI Assistant availability follows the availability service's weekly pattern
+  and approved time-off rules; unset entries are treated as available
 
 ---
 

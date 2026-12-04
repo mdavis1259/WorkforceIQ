@@ -15,7 +15,9 @@ class RuleValidator:
     def validate(self, plan):
         context = plan["context"]
         passed, violations = [], []
-        available = (self.data.available_employee_ids(context["shift_id"])
+        available = (self.data.available_employee_ids(
+            (e.employee_id for e in plan["candidates"]),
+            context["date"], context["shift_id"])
                      if context.get("shift_id") is not None else None)
         for employee in plan["candidates"]:
             problems = []

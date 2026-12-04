@@ -2,17 +2,19 @@
 
 The assistant never writes and never runs its own SQL. It reads employees,
 roles and qualifications through EmployeeService and availability through the
-availability module. The four loaders are injectable so tests use fakes.
+availability module. Loaders and the availability check are injectable for tests.
 """
+from dataclasses import asdict
 
 
 class AssistantData:
     def __init__(self, load_employees, load_roles, load_qualifications,
-                 load_availability, load_shifts=None):
+                 load_availability, check_availability, load_shifts=None):
         self._employees = load_employees
         self._roles = load_roles
         self._qualifications = load_qualifications
         self._availability = load_availability
+        self._check_availability = check_availability
         self._shifts = load_shifts
 
     def employees(self):
@@ -35,9 +37,8 @@ class AssistantData:
         return {row["shift_id"]: row["shift_name"]
                 for row in self._availability()}
 
-    def available_employee_ids(self, shift_id):
-        return {row["employee_id"] for row in self._availability()
-                if row["shift_id"] == shift_id and row["availability"] == 1}
+    def available_employee_ids(self, employee_ids, date, shift_id):
+        return self._check_availability(employee_ids, date, shift_id)
 
 
 def build_default_data():
@@ -58,28 +59,24 @@ def build_default_data():
             connection.close()
 
     def load_shifts():
-        from forecasting.ForecastRepository import ForecastRepository
-        from forecasting.ForecastService import ForecastService
-        from scheduling.SchedulingRepository import SchedulingRepository
-        from scheduling.SchedulingService import SchedulingService
-        connection = get_db_connection()
-        try:
-            employee_service = EmployeeService(EmployeeRepository(connection))
-            availability_service = AvailabilityService(
-                AvailabilityRepository(connection), employee_service)
-            scheduling_service = SchedulingService(
-                SchedulingRepository(connection), employee_service,
-                ForecastService(ForecastRepository(connection)),
-                availability_service)
-            return [dict(row) for row in scheduling_service.list_shifts()]
-        finally:
-            connection.close()
+        return with_service(lambda _, avs: [asdict(shift) for shift in avs.get_shifts()])
+
+    def check_availability(employee_ids, date, shift_id):
+        def check(_, service):
+            snapshot = service.get_availability_snapshot(date, shift_id)
+            return {
+                employee_id for employee_id in employee_ids
+                if service.is_employee_available(employee_id, date, shift_id, snapshot=snapshot)
+            }
+        return with_service(check)
 
     return AssistantData(
         load_employees=lambda: with_service(lambda es, _: es.list_employees()),
         load_roles=lambda: with_service(lambda es, _: es.list_roles()),
         load_qualifications=lambda: with_service(
             lambda es, _: es.list_qualifications()),
-        load_availability=lambda: with_service(lambda _, avs: avs.get_availability()),
+        load_availability=lambda: with_service(
+            lambda _, avs: [asdict(row) for row in avs.get_availability()]),
+        check_availability=check_availability,
         load_shifts=load_shifts,
     )

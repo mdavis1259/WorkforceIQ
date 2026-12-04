@@ -131,6 +131,21 @@ class AvailabilityRepository:
         row = cursor.fetchall()
         return len(row) > 0
 
+    def get_availability_for_shift_and_day(self, workday_id, shift_id):
+        cursor = self.conn.execute(
+            "SELECT * FROM EmployeeAvailability WHERE workday_id = ? AND shift_id = ?",
+            (workday_id, shift_id),
+        )
+        return [self.row_to_availability(row) for row in cursor.fetchall()]
+
+    def get_employees_with_approved_time_off(self, date):
+        cursor = self.conn.execute(
+            "SELECT DISTINCT employee_id FROM TimeOffRequests "
+            "WHERE start_date <= ? AND end_date >= ? AND status = 'Approved'",
+            (date.isoformat(), date.isoformat()),
+        )
+        return {row["employee_id"] for row in cursor.fetchall()}
+
     # ==========================================
     # Availability Creation and Modification Methods
     # ==========================================

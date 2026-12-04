@@ -16,11 +16,18 @@ AVAILABILITY = [
 
 
 def make_data(shifts=None, availability=None):
+    def check_availability(ids, day, shift_id):
+        ids = set(ids)
+        return {row["employee_id"] for row in (availability or [])
+                if row["employee_id"] in ids and row["shift_id"] == shift_id
+                and row["availability"] == 1}
+
     return AssistantData(
         load_employees=lambda: [],
         load_roles=lambda: [],
         load_qualifications=lambda: [],
         load_availability=lambda: availability or [],
+        check_availability=check_availability,
         load_shifts=shifts)
 
 
@@ -36,8 +43,8 @@ class ShiftNamesTests(unittest.TestCase):
 
     def test_availability_answers_unchanged(self):
         data = make_data(shifts=lambda: SHIFTS, availability=AVAILABILITY)
-        self.assertEqual(data.available_employee_ids(1), {7})
-        self.assertEqual(data.available_employee_ids(3), set())
+        self.assertEqual(data.available_employee_ids([7, 8], "2026-11-20", 1), {7})
+        self.assertEqual(data.available_employee_ids([7, 8], "2026-11-20", 3), set())
 
     def test_old_behavior_without_shift_loader(self):
         data = make_data(shifts=None, availability=AVAILABILITY)

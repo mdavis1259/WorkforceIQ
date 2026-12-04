@@ -42,7 +42,7 @@ from flask import (
 from functools import wraps
 
 from flask_login import current_user, login_required
-from availability import Availability
+from availability.Availability import Availability
 from database.connection import get_db_connection
 from availability.AvailabilityRepository import AvailabilityRepository
 from availability.AvailabilityService import AvailabilityService
@@ -295,49 +295,81 @@ def availability_detail(employee_id):
 def time_off_all():
     conn = get_db_connection()
     try:
+        try:
+            page, page_size = read_paging()
+        except ValidationError as error:
+            return str(error), 400
         show_cancelled = request.args.get('show_cancelled') == '1'
         search = request.args.get('search', '').strip()
+        start_filter = request.args.get('start_date', '')
+        end_filter = request.args.get('end_date', '')
+        only_future = _is_manager() and request.args.get('only_future') == '1'
+        for value in (start_filter, end_filter):
+            if value:
+                try:
+                    parsed_date = datetime.strptime(value, "%Y-%m-%d")
+                except ValueError:
+                    return "Dates must use YYYY-MM-DD.", 400
+                if parsed_date.strftime("%Y-%m-%d") != value:
+                    return "Dates must use YYYY-MM-DD.", 400
         
         with _build_availability_service(conn) as service:
+            employees = service.employee_service.list_employees()
             if current_user.system_role_id == 1:
-                try:
-                    time_off_data = service.get_time_off_by_employee(current_user.employee_id)
-                except (ValidationError, NotFoundError) as error:
-                    time_off_data = []
+                time_off_data = service.get_time_off_by_employee(current_user.employee_id)
             else:
-                try:
-                    time_off_data = service.get_allowed_time_off_requests(current_user)
-                except (ValidationError, NotFoundError) as error:
-                    time_off_data = []
+                time_off_data = service.get_allowed_time_off_requests(current_user, employees)
             
             # Filter by cancelled status if checkbox is checked
             if not show_cancelled:
                 time_off_data = [r for r in time_off_data if r.status != 'Cancelled']
             
+            employee_names = {
+                emp.employee_id: f"{emp.first_name} {emp.last_name}"
+                for emp in employees
+            }
+
             # Apply search filter
             if search:
                 search_lower = search.lower()
-                employees = service.employee_service.list_employees()
-                employee_names = {emp.employee_id: f"{emp.first_name} {emp.last_name}".lower() for emp in employees}
+                if search_lower.startswith("id:"):
+                    search_id = search_lower[3:].strip()
+                    time_off_data = [r for r in time_off_data if search_id in str(r.employee_id)]
+                else:
+                    time_off_data = [
+                        r for r in time_off_data
+                        if search_lower in str(r.employee_id).lower()
+                        or search_lower in employee_names.get(r.employee_id, '').lower()
+                        or search_lower in r.status.lower()
+                        or search_lower in r.start_date.lower()
+                        or search_lower in r.end_date.lower()
+                    ]
                 
-                time_off_data = [
-                    r for r in time_off_data
-                    if search_lower in str(r.employee_id).lower()
-                    or search_lower in employee_names.get(r.employee_id, '').lower()
-                    or search_lower in r.status.lower()
-                    or search_lower in r.start_date.lower()
-                    or search_lower in r.end_date.lower()
-                ]
-            else:
-                employees = service.employee_service.list_employees()
-            
-            # Sort by request ID
-            time_off_data = sorted(time_off_data, key=lambda x: x.request_id)
+            if start_filter:
+                time_off_data = [r for r in time_off_data if r.start_date >= start_filter]
+            if end_filter:
+                time_off_data = [r for r in time_off_data if r.end_date <= end_filter]
+            if only_future:
+                today = datetime.now().date().isoformat()
+                time_off_data = [r for r in time_off_data if r.end_date >= today or r.start_date >= today]
+
+            time_off_data.sort(key=lambda r: (r.employee_id, r.request_id))
+            total = len(time_off_data)
+            pages = max(1, (total + page_size - 1) // page_size)
+            page = min(page, pages)
+            start = (page - 1) * page_size
+            time_off_data = time_off_data[start:start + page_size]
             
             is_manager = _is_manager()
             
-            return render_template('time_off_all.html', time_off_data=time_off_data, employees=employees, is_manager=is_manager, show_cancelled=show_cancelled, search=search)
+            return render_template('time_off_all.html', time_off_data=time_off_data,
+                                   employee_names=employee_names, is_manager=is_manager,
+                                   show_cancelled=show_cancelled, search=search,
+                                   start_filter=start_filter, end_filter=end_filter,
+                                   only_future=only_future, page=page, page_size=page_size,
+                                   pages=pages, total=total)
     except Exception as e:
+        print(f"An error occurred: {type(e).__name__}: {str(e)}")
         return f"An error occurred: {str(e)}", 500
     finally:
         conn.close()

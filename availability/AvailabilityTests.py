@@ -1,4 +1,6 @@
+import html
 import os
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -227,6 +229,100 @@ class AvailabilityTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["csrf_token"] = "test-csrf-token"
         return "test-csrf-token"
+
+    def test_api_get_weekly_availability_returns_existing_and_default_entries(self):
+        self.login()
+        response = self.client.get("/api/employees/101/availability")
+        self.assertEqual(response.status_code, 200)
+        grid = response.get_json()["weekly_grid"]
+        self.assertEqual(len(grid), 14)
+        self.assertEqual(
+            {(entry["shift_id"], entry["workday_id"]) for entry in grid},
+            {(shift, day) for shift in (1, 2) for day in range(1, 8)},
+        )
+        existing = next(entry for entry in grid
+                        if entry["shift_id"] == 1 and entry["workday_id"] == 2)
+        self.assertEqual(existing, {
+            "employee_availability_id": 1, "employee_id": 101,
+            "shift_id": 1, "workday_id": 2, "availability": 2,
+        })
+        self.assertTrue(all(entry["employee_id"] == 101 for entry in grid))
+
+    def test_api_get_weekly_availability_preserves_access_checks(self):
+        self.login()
+        self.assertEqual(self.client.get("/api/employees/202/availability").status_code, 403)
+        self.assertEqual(self.client.get("/api/employees/999/availability").status_code, 404)
+
+    def test_api_get_weekly_availability_rejects_invalid_objects(self):
+        self.login()
+        with patch.object(AvailabilityService, "get_weekly_grid", return_value=[None]):
+            response = self.client.get("/api/employees/101/availability")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["error"]["code"], "INVALID_STATE")
+
+    def test_assistant_availability_uses_workday_and_approved_time_off(self):
+        from assistant.OllamaClient import OllamaError
+
+        self.login_administrator()
+        with patch("assistant.OllamaClient.OllamaClient.generate_json",
+                   side_effect=OllamaError("model unavailable")):
+            def ask(question):
+                response = self.client.post("/api/assistant/query", json={"question": question})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json()["status"], "answered")
+                return {employee["employee_id"] for employee in response.get_json()["employees"]}
+
+            tuesday = "Who is available for morning shift on 2026-11-17?"
+            wednesday = "Who is available for morning shift on 2026-11-18?"
+            qualified = "Who is qualified as Associate for morning shift on 2026-11-17?"
+            self.assertIn(101, ask(tuesday))
+            self.assertNotIn(101, ask(wednesday))
+            self.assertIn(101, ask(qualified))
+            connection = sqlite3.connect(self.database_path)
+            connection.execute(
+                "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+                "VALUES (101, '2026-11-17', '2026-11-17', 'Approved')"
+            )
+            connection.commit()
+            connection.close()
+            self.assertNotIn(101, ask(tuesday))
+            self.assertNotIn(101, ask(qualified))
+
+    def test_availability_snapshot_matches_individual_checks(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.executemany(
+            "INSERT INTO EmployeeAvailability(employee_id, shift_id, workday_id, availability) "
+            "VALUES (?, 1, 2, ?)",
+            [(202, 0), (203, 1), (204, 1)],
+        )
+        connection.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, ?, ?, ?)",
+            [(101, "2026-11-17", "2026-11-17", "Pending"),
+             (203, "2026-11-16", "2026-11-17", "Approved"),
+             (204, "2026-11-18", "2026-11-18", "Approved")],
+        )
+        connection.commit()
+        connection.close()
+
+        service, conn = self.get_service()
+        day = "2026-11-17"
+        ids = [101, 202, 203, 204, 999]
+        expected = {employee_id: service.is_employee_available(employee_id, day, 1)
+                    for employee_id in ids}
+        self.assertEqual(expected, {101: True, 202: False, 203: False,
+                                    204: True, 999: False})
+        statements = []
+        conn.set_trace_callback(statements.append)
+        snapshot = service.get_availability_snapshot(day, 1)
+        actual = {employee_id: service.is_employee_available(
+            employee_id, day, 1, snapshot=snapshot) for employee_id in ids}
+        self.assertEqual(actual, expected)
+        self.assertEqual(len([s for s in statements if s.lstrip().upper().startswith("SELECT")]), 2)
+        with self.assertRaises(ValueError):
+            service.is_employee_available(101, "2026-11-18", 1, snapshot=snapshot)
+        with self.assertRaises(ValueError):
+            service.is_employee_available(101, day, 2, snapshot=snapshot)
 
     def read_rows(self, query, parameters=()):
         connection = sqlite3.connect(self.database_path)
@@ -758,6 +854,150 @@ class AvailabilityTests(unittest.TestCase):
             "request_id": 1, "employee_id": 101, "start_date": "2026-11-23",
             "end_date": "2026-12-07", "status": "Pending",
         })
+
+    def test_time_off_list_permissions_search_and_cancelled(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, '2030-01-01', '2030-01-02', ?)",
+            [(101, "Pending"), (202, "Approved"), (203, "Pending"),
+             (101, "Cancelled"), (204, "Denied")],
+        )
+        connection.commit()
+        connection.close()
+        self.login_manager()
+
+        page = self.client.get("/time-off-all")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"April Example", page.data)
+        self.assertIn(b"David Example", page.data)
+        self.assertNotIn(b"Bob Example", page.data)
+        self.assertNotIn(b"Eve Example", page.data)
+        self.assertEqual(page.data.count(b'<tr class="time-off-row"'), 2)
+
+        page = self.client.get("/time-off-all?search=april&show_cancelled=1")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.data.count(b'<tr class="time-off-row"'), 2)
+        self.assertNotIn(b"David Example", page.data)
+
+        response = self.client.get("/api/time-off-requests")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [row["request_id"] for row in response.get_json()["requests"]],
+            [1, 4, 3],
+        )
+
+        self.client.get("/logout")
+        self.login_administrator()
+        page = self.client.get("/time-off-all?show_cancelled=1")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.data.count(b'<tr class="time-off-row"'), 5)
+        self.assertIn(b"Bob Example", page.data)
+        self.assertIn(b"Eve Example", page.data)
+
+    def test_allowed_time_off_fetches_requests_once(self):
+        from types import SimpleNamespace
+
+        connection = sqlite3.connect(self.database_path)
+        connection.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, '2030-01-01', '2030-01-02', 'Pending')",
+            [(101,), (202,), (203,)],
+        )
+        connection.commit()
+        connection.close()
+        service, conn = self.get_service()
+        queries = []
+        conn.set_trace_callback(queries.append)
+        requests = service.get_allowed_time_off_requests(
+            SimpleNamespace(employee_id=203, system_role_id=2))
+        self.assertEqual({request.employee_id for request in requests}, {101, 203})
+        selects = [sql for sql in queries if "FROM TimeOffRequests" in sql]
+        self.assertEqual(len(selects), 1)
+
+    def test_time_off_paging_permissions_filters_and_review(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, ?, ?, ?)",
+            [(101, "2035-01-01", "2035-01-02", "Pending")] * 105
+            + [(101, "2036-01-01", "2036-01-02", "Cancelled"),
+               (203, "2037-01-01", "2037-01-02", "Approved"),
+               (202, "2038-01-01", "2038-01-02", "Pending")],
+        )
+        connection.commit()
+        connection.close()
+        self.login_manager()
+
+        page = self.client.get("/time-off-all")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.data.count(b'<tr class="time-off-row"'), 25)
+        self.assertIn(b"Page 1 of 5 (106 requests)", page.data)
+        self.assertIn(b"Next</a>", page.data)
+        self.assertIn(b'<div role="group" aria-label="Time-off pages">', page.data)
+
+        page = self.client.get("/time-off-all?page=2&page_size=100")
+        self.assertEqual(page.data.count(b'<tr class="time-off-row"'), 6)
+        self.assertIn(b"Page 2 of 2 (106 requests)", page.data)
+        self.assertIn(b"Previous</a>", page.data)
+        self.assertIn(b"openTimeOffReview(105, this)", page.data)
+        self.assertNotIn(b"Bob Example", page.data)
+
+        # The review dialog's existing list API must still find later-page rows.
+        requests = self.client.get("/api/time-off-requests").get_json()["requests"]
+        self.assertTrue(any(row["request_id"] == 105 for row in requests))
+        token = self.set_csrf_token()
+        reviewed = self.client.patch("/api/time-off-requests/105",
+                                     json={"status": "Approved"},
+                                     headers={"X-CSRF-Token": token})
+        self.assertEqual(reviewed.status_code, 200)
+
+        filtered = self.client.get(
+            "/time-off-all?search=id%3A101&show_cancelled=1&start_date=2036-01-01"
+            "&end_date=2036-12-31&only_future=1&page_size=1")
+        self.assertIn(b"Page 1 of 1 (1 requests)", filtered.data)
+        self.assertIn(b"openTimeOffReview(106, this)", filtered.data)
+        page = self.client.get(
+            "/time-off-all?search=id%3A101&show_cancelled=1&page_size=1"
+            "&start_date=2035-01-01&end_date=2036-12-31&only_future=1")
+        next_link = re.search(r'href="([^"]+)">Next</a>', page.get_data(as_text=True))
+        self.assertIsNotNone(next_link)
+        next_page = self.client.get(html.unescape(next_link.group(1)))
+        self.assertIn(b"Page 2 of 106 (106 requests)", next_page.data)
+        self.assertIn(b'openTimeOffReview(2, this)', next_page.data)
+        self.assertIn(b'value="id:101"', next_page.data)
+        self.assertIn(b'value="2035-01-01"', next_page.data)
+        self.assertIn(b'value="2036-12-31"', next_page.data)
+
+        empty = self.client.get("/time-off-all?search=no-such-employee&page=2")
+        self.assertIn(b"Page 1 of 1 (0 requests)", empty.data)
+
+        for query in ("page=0", "page=abc", "page_size=101", "page_size=0",
+                      "page=1000001", "start_date=invalid", "start_date=2035-1-1"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get("/time-off-all?" + query).status_code, 400)
+        self.assertIn(b"Page 2 of 2", self.client.get(
+            "/time-off-all?page=999&page_size=100").data)
+
+        self.client.get("/logout")
+        self.login()
+        page = self.client.get("/time-off-all?page=2&page_size=100")
+        self.assertIn(b"Page 2 of 2 (105 requests)", page.data)
+        self.assertNotIn(b"David Example", page.data)
+
+        self.client.get("/logout")
+        self.login_administrator()
+        page = self.client.get("/time-off-all?search=bob")
+        self.assertIn(b"Page 1 of 1 (1 requests)", page.data)
+        self.assertIn(b"Bob Example", page.data)
+
+    def test_time_off_page_reports_service_errors(self):
+        self.login_manager()
+        with patch.object(AvailabilityService, "get_allowed_time_off_requests",
+                          side_effect=ValidationError([{"field": "database", "issue": "failed"}])):
+            response = self.client.get("/time-off-all")
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn(b"No time-off requests found", response.data)
 
     def assert_pending_time_off_review_dialog(self, expected_buttons):
         connection = sqlite3.connect(self.database_path)
