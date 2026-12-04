@@ -9,7 +9,7 @@ from database.connection import get_db_connection
 from forecasting.ForecastRepository import ForecastRepository
 from forecasting.ForecastService import ForecastService
 from dataclasses import asdict
-from shared.exceptions import InsufficientHistoryError
+from shared.exceptions import InsufficientHistoryError, ValidationError
 
 
 forecasting_bp = Blueprint(
@@ -106,6 +106,30 @@ def api_error(
         "error": error
     }), status
 
+def _forecast_validation_error(error):
+    message = str(error)
+    if message == "horizon_days must be between 1 and 28.":
+        details = [{
+            "field": "horizon_days",
+            "issue": "must be between 1 and 28."
+        }]
+    elif message == "sales_per_labor_hour_goal must be greater than 0.":
+        details = [{
+            "field": "sales_per_labor_hour_goal",
+            "issue": "must be greater than 0."
+        }]
+    elif message.startswith("Invalid isoformat string:"):
+        details = [{
+            "field": "start_date",
+            "issue": "must be a valid ISO date."
+        }]
+    else:
+        details = [{
+            "field": "forecast",
+            "issue": message or "contains invalid data."
+        }]
+    return ValidationError(details)
+
 def _build_forecast_service():
     conn = get_db_connection()
     repository = ForecastRepository(conn)
@@ -140,7 +164,14 @@ def forecast():
             return render_template("forecast.html", forecasts=forecasts, selected_week_start="", labor_percent=labor_percent, uncertainty=uncertainty)
 
         # Retrieve selected forecast period
-        start_date = datetime.strptime(selected_week_start, "%Y-%m-%d")
+        try:
+            start_date = datetime.strptime(selected_week_start, "%Y-%m-%d")
+        except ValueError:
+            error = ValidationError([{
+                "field": "week_start",
+                "issue": "must be a date in YYYY-MM-DD format."
+            }])
+            return str(error), 400
 
         end_date = (start_date + timedelta(days=13)).strftime("%Y-%m-%d")
 
@@ -148,9 +179,12 @@ def forecast():
 
         expected_days = 14
 
-        if len(forecasts) < expected_days:
-            service.generate_forecast(selected_week_start)
-            forecasts = service.get_range(selected_week_start, end_date)
+        try:
+            if len(forecasts) < expected_days:
+                service.generate_forecast(selected_week_start)
+                forecasts = service.get_range(selected_week_start, end_date)
+        except ValueError as error:
+            return str(_forecast_validation_error(error)), 400
 
         return render_template("forecast.html", forecasts=forecasts, selected_week_start=selected_week_start, labor_percent=labor_percent, uncertainty=uncertainty)
 
@@ -171,13 +205,23 @@ def update_forecast():
     try:
         service, conn = _build_forecast_service()
 
-        forecast_id = int(
-            request.form["forecast_id"]
-        )
+        try:
+            forecast_id = int(request.form["forecast_id"])
+        except ValueError:
+            error = ValidationError([{
+                "field": "forecast_id",
+                "issue": "must be a whole number."
+            }])
+            return str(error), 400
 
-        projected_sales = float(
-            request.form["projected_sales"]
-        )
+        try:
+            projected_sales = float(request.form["projected_sales"])
+        except ValueError:
+            error = ValidationError([{
+                "field": "projected_sales",
+                "issue": "must be a number."
+            }])
+            return str(error), 400
 
         service.update_forecast(
             forecast_id,
@@ -198,10 +242,23 @@ def update_forecast():
 @login_required
 @manager_required
 def recalculate_forecast():
+    try:
+        labor_percent = float(request.form["labor_percent"])
+    except ValueError:
+        error = ValidationError([{
+            "field": "labor_percent",
+            "issue": "must be a number."
+        }])
+        return str(error), 400
 
-    labor_percent = float(request.form["labor_percent"])
-
-    uncertainty = float(request.form["uncertainty"])
+    try:
+        uncertainty = float(request.form["uncertainty"])
+    except ValueError:
+        error = ValidationError([{
+            "field": "uncertainty",
+            "issue": "must be a number."
+        }])
+        return str(error), 400
 
     conn = None
 
@@ -237,10 +294,20 @@ def approve_forecast():
         forecast_id = request.form.get("forecast_id")
 
         if not forecast_id or forecast_id == "None":
-            
-            raise ValueError("Forecast ID missing from approve request")
+            error = ValidationError([{
+                "field": "forecast_id",
+                "issue": "is required."
+            }])
+            return str(error), 400
 
-        forecast_id = int(forecast_id)
+        try:
+            forecast_id = int(forecast_id)
+        except ValueError:
+            error = ValidationError([{
+                "field": "forecast_id",
+                "issue": "must be a whole number."
+            }])
+            return str(error), 400
 
         service.approve_forecast(forecast_id)
     finally:
@@ -269,7 +336,16 @@ def generate_forecast_api():
     try:
         service, conn = _build_forecast_service()
 
-        forecasts = service.generate(request.get_json())
+        try:
+            forecasts = service.generate(request.get_json())
+        except ValueError as error:
+            validation_error = _forecast_validation_error(error)
+            return api_error(
+                400,
+                "VALIDATION_ERROR",
+                str(validation_error),
+                validation_error.details
+            )
 
         return jsonify([
             asdict(forecast)
