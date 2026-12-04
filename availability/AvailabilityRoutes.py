@@ -46,8 +46,9 @@ from availability.Availability import Availability
 from database.connection import get_db_connection
 from availability.AvailabilityRepository import AvailabilityRepository
 from availability.AvailabilityService import AvailabilityService
+from employee_management.Employee import Employee
 from employee_management.EmployeeRepository import EmployeeRepository
-from employee_management.EmployeeService import Employee, EmployeeService
+from employee_management.EmployeeService import EmployeeService
 from dataclasses import asdict
 
 from shared.exceptions import InvalidStateError, ValidationError, NotFoundError, ConflictError

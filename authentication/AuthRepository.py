@@ -28,4 +28,11 @@ by the team.
 # Ownership is currently under review.
 
 class AuthRepository:
-    pass
+    def __init__(self, connection):
+        self.connection = connection
+
+    def commit(self):
+        self.connection.commit()
+
+    def rollback(self):
+        self.connection.rollback()

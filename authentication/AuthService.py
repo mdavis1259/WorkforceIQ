@@ -46,7 +46,7 @@ class AuthService:
     account data.
     """
 
-    def __init__(self, user_service):
+    def __init__(self, auth_repo, user_service, employee_service):
         """
         Initialize the service with access to
         the User Management module.
@@ -56,7 +56,9 @@ class AuthService:
                 UserService instance used to
                 retrieve user account information.
         """
+        self.auth_repo = auth_repo
         self.user_service = user_service
+        self.employee_service = employee_service
 
     def authenticate(self, username, password):
         """
@@ -126,6 +128,7 @@ class AuthService:
             username=username,
             system_role_id=system_role_id,
             employee_id=employee_id,
+            password_hash=password_hash,
             force_password_reset=True
         )
         return user

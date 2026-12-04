@@ -199,23 +199,29 @@ class AvailabilityTests(unittest.TestCase):
         return AvailabilityService(repository, employee_service), conn
 
     def login(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "employee", "password": "password"},
+            data={"username": "employee", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
     def login_manager(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "another", "password": "password"},
+            data={"username": "another", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
     def login_administrator(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "administrator", "password": "password"},
+            data={"username": "administrator", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
@@ -360,6 +366,9 @@ class AvailabilityTests(unittest.TestCase):
                     service.is_employee_available(employee_id, day, 1, snapshot=snapshot),
                     available,
                 )
+    def logout(self):
+        csrf_token = self.get_csrf_token()
+        return self.client.post("/logout", data={"csrf_token": csrf_token})
 
     def read_rows(self, query, parameters=()):
         connection = sqlite3.connect(self.database_path)
@@ -1120,7 +1129,7 @@ class AvailabilityTests(unittest.TestCase):
         self.login()
         csrf_token = self.set_csrf_token()
         self.assertEqual(self.client.patch("/api/time-off-requests/1", json={"status": "Approved"}, headers={"X-CSRF-Token": csrf_token}).status_code, 403)
-        self.client.get("/logout")
+        self.logout()
         self.login_manager()
         csrf_token = self.set_csrf_token()
         self.assertEqual(self.client.patch("/api/time-off-requests/2", json={"status": "Approved"}, headers={"X-CSRF-Token": csrf_token}).status_code, 403)
@@ -1169,7 +1178,7 @@ class AvailabilityTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(b'id="newTimeOffButton"', response.data)
                 self.assertIn(b'id="timeOffModal"', response.data)
-                self.client.get("/logout")
+                self.logout()
 
     def test_time_off_button_is_hidden_on_another_employees_availability(self):
         for login in (self.login_manager, self.login_administrator):
@@ -1180,7 +1189,7 @@ class AvailabilityTests(unittest.TestCase):
                 self.assertNotIn(b'id="newTimeOffButton"', response.data)
                 self.assertNotIn(b'id="timeOffModal"', response.data)
                 self.assertIn(b'id="calendar"', response.data)
-                self.client.get("/logout")
+                self.logout()
 
     def test_create_time_off_request_uses_current_user_for_submission(self):
         self.login_manager()

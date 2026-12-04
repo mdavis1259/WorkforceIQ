@@ -178,11 +178,18 @@ class WorkforceIQTestCase(unittest.TestCase):
         connection.close()
 
     def login_as_test_user(self):
+        csrf_token = self.get_csrf_token()
         return self.client.post(
             "/login",
-            data={"username": "test", "password": "password123"},
+            data={"username": "test", "password": "password123",
+                  "csrf_token": csrf_token},
             follow_redirects=False,
         )
+
+    def get_csrf_token(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as session:
+            return session["csrf_token"]
 
     def set_test_user_role(self, system_role_id):
         connection = sqlite3.connect(self.database_path)
@@ -250,6 +257,17 @@ class WorkforceIQTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
 
+    # Check that invalid credentials are rejected
+    def test_invalid_credentials_are_rejected(self):
+        response = self.client.post(
+            "/login",
+            data={"username": "test", "password": "incorrect",
+                  "csrf_token": self.get_csrf_token()},
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertIn(b"Invalid username or password.", response.data)
+
     # Check that pages other than login/register send signed-out users to /login
     def test_pages_require_login(self):
         for path in ("/dashboard", "/employees", "/forecast", "/ai"):
@@ -268,6 +286,7 @@ class WorkforceIQTestCase(unittest.TestCase):
                 "job_title": "Shift Supervisor",
                 "level": "Manager",
                 "hourly_rate": "28.50",
+                "csrf_token": self.get_csrf_token(),
             },
             follow_redirects=False,
         )
@@ -307,6 +326,7 @@ class WorkforceIQTestCase(unittest.TestCase):
                 "job_title": "",
                 "level": "Associate",
                 "hourly_rate": "12.345",
+                "csrf_token": self.get_csrf_token(),
             },
         )
 
@@ -329,6 +349,7 @@ class WorkforceIQTestCase(unittest.TestCase):
                 "job_title": "Cashier",
                 "level": "Associate",
                 "hourly_rate": "15.00",
+                "csrf_token": self.get_csrf_token(),
             },
         )
 
