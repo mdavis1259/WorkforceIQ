@@ -508,7 +508,7 @@ class AuthRouteTests(RouteTestCase):
         repository = Mock()
         service = SimpleNamespace(
             auth_repo=repository,
-            user_service=SimpleNamespace(get_user_by_id=Mock(return_value=None)),
+            user_service=SimpleNamespace(get_user=Mock(return_value=None)),
         )
         with patch(
             "authentication.AuthRoutes.auth_service",
@@ -534,7 +534,7 @@ class AuthRouteTests(RouteTestCase):
         )
         auth_repo = Mock()
         user_service = SimpleNamespace(
-            get_user_by_id=Mock(return_value=existing_user),
+            get_user=Mock(return_value=existing_user),
             update_user=Mock(),
         )
         service = SimpleNamespace(auth_repo=auth_repo, user_service=user_service)

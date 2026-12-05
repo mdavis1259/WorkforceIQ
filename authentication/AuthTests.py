@@ -53,12 +53,12 @@ class AuthServiceTests(unittest.TestCase):
             self.service.authenticate("mara", "correct-password")
 
     def test_get_user_by_user_id_delegates_to_user_service(self):
-        self.user_service.get_user_by_id.return_value = self.user
+        self.user_service.get_user.return_value = self.user
 
-        result = self.service.get_user_by_user_id(7)
+        result = self.service.get_user(7)
 
         self.assertIs(result, self.user)
-        self.user_service.get_user_by_id.assert_called_once_with(7)
+        self.user_service.get_user.assert_called_once_with(7)
 
     def test_register_creates_user_and_returns_it(self):
         self.user_service.create_user.return_value = (self.user, None)

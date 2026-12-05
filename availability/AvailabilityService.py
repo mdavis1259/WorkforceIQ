@@ -337,7 +337,7 @@ class AvailabilityService:
                 continue
             if employee.employee_id is None:
                 raise InvalidStateError("Employee ID is missing")
-            if self.is_employee_available(employee.employee_id, workday_id, shift_id):
+            if self.is_available(employee.employee_id, workday_id, shift_id):
                 available_employees.append(employee)
         return available_employees
 
@@ -477,7 +477,7 @@ class AvailabilityService:
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving time-off request")
 
-    def is_employee_available(self, employee_id, date, shift_id):
+    def is_available(self, employee_id, date, shift_id):
         """Check if employee is available for a specific workday and shift."""
         try:
             # date is in iso format

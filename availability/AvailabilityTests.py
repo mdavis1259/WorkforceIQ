@@ -1050,16 +1050,16 @@ class AvailabilityTests(unittest.TestCase):
             [(1,)],
         )
 
-    def test_is_employee_available_uses_workday_shift_and_availability(self):
+    def test_is_available_uses_workday_shift_and_availability(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
         # Employee 202 on Tuesday shift 2 has availability=1, should return True
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
         # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
-        self.assertTrue(service.is_employee_available(101, tuesday_date, 1))
+        self.assertTrue(service.is_available(101, tuesday_date, 1))
         # Employee 101 on Tuesday shift 2 has no record, should return False
-        self.assertFalse(service.is_employee_available(101, tuesday_date, 2))
+        self.assertFalse(service.is_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1069,7 +1069,7 @@ class AvailabilityTests(unittest.TestCase):
         connection.commit()
         connection.close()
         # After setting availability to 0 (unavailable), should return False
-        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+        self.assertFalse(service.is_available(202, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1079,9 +1079,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.commit()
         connection.close()
         # After setting availability to 2 (unknown), should return True with new schema
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_false_when_employee_has_approved_time_off(self):
+    def test_is_available_returns_false_when_employee_has_approved_time_off(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1098,9 +1098,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, but has approved time-off, should return False
-        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+        self.assertFalse(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_pending(self):
+    def test_is_available_returns_true_when_time_off_is_pending(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1117,9 +1117,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, pending time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_denied(self):
+    def test_is_available_returns_true_when_time_off_is_denied(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1136,9 +1136,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, denied time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_cancelled(self):
+    def test_is_available_returns_true_when_time_off_is_cancelled(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1155,9 +1155,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, cancelled time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_ignores_time_off_for_other_employees(self):
+    def test_is_available_ignores_time_off_for_other_employees(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1174,7 +1174,7 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, employee 101's time-off should not affect them
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
     def test_update_availability_converts_utc_timestamps_to_local_workday(self):
         connection = sqlite3.connect(self.database_path)
