@@ -4,7 +4,7 @@ from flask_login import LoginManager, login_required, current_user
 from database.connection import get_db_connection
 
 from employee_management.EmployeeRoutes import employee_bp
-from authentication.AuthRoutes import auth_bp
+from authentication.AuthRoutes import auth_bp, limiter
 from availability.AvailabilityRoutes import availability_bp
 from forecasting.ForecastRoutes import forecasting_bp
 from scheduling.SchedulingRoutes import scheduling_bp
@@ -19,6 +19,7 @@ from forecasting.ForecastService import ForecastService
 
 
 app = Flask(__name__)
+limiter.init_app(app)
 
 app.config["DATABASE"] = "database/workforce.db"
 
@@ -56,6 +57,17 @@ def load_user(user_id):
 
     finally:
         conn.close()
+
+# =======================================================
+# ERROR HANDLERS
+# =======================================================
+@app.errorhandler(429)
+def too_many_requests(error):
+    return render_template(
+        "login.html",
+        error="Too many attempts, try again in 15 minutes",
+    ), 429
+
 
 # =======================================================
 # DASHBOARD ROUTES

@@ -11,9 +11,9 @@
                 <h1>WorkforceIQ</h1>
                 <p class="subtitle">AI-Powered Labor Forecasting & Scheduling</p>
 		{% if error %}
-		<div class="error-message">
-			{{ error }}
-		</div>
+		    <div class="error-message">
+		        {{ error }}
+		    </div>
 		{% endif %}
 
                 <form action="{{ url_for('auth.login') }}" method="POST">

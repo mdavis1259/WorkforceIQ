@@ -14,6 +14,14 @@ from flask_login import (
     current_user,   
 )
 
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri="memory://"
+)
+
 from decimal import Decimal, InvalidOperation
 import sqlite3
 
@@ -25,6 +33,7 @@ from werkzeug.security import generate_password_hash
 
 from shared.exceptions import (
     InvalidCredentialsError,
+    PermissionDeniedError,
     ValidationError
 )
 
@@ -42,6 +51,11 @@ def home():
     return redirect(url_for("auth.login"))
 
 @auth_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(
+    "5 per 15 minutes",
+    methods=["POST"],
+    deduct_when=lambda response: response.status_code == 401
+)
 def login():
 
     if current_user.is_authenticated:
@@ -50,8 +64,14 @@ def login():
     error = None
 
     if request.method == "POST":
-        username = request.form["username"]
-        password = request.form["password"]
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if not username or not password:
+            return render_template(
+                "login.html",
+                error="Username and password are required.",
+            ), 400
 
         conn = None
 
@@ -68,7 +88,16 @@ def login():
             )
 
         except InvalidCredentialsError:
-            error = "Invalid username or password."
+            return render_template(
+                "login.html",
+                error="Invalid username or password.",
+            ), 401
+
+        except PermissionDeniedError:
+            return render_template(
+                "login.html",
+                error="Account is disabled.",
+            ), 403
 
         else:
             login_user(user)
