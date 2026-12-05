@@ -234,7 +234,6 @@
             name="csrf_token"
             value="{{ csrf_token() }}"
         >
-       
         <div class="setting">
 
             <label for="labor-percent">
@@ -265,7 +264,7 @@
                     Conservative
                 </option>
 
-                <option value="1.0" selected {% if uncertainty == 1.0%}selected{% endif %}>
+                <option value="1.0" {% if uncertainty == 1.0%}selected{% endif %}>
                     Normal
                 </option>
 
@@ -394,6 +393,39 @@
                     value="{{ forecast.projected_sales }}"
                     min="0"
                     step="0.01"
+                >
+
+                <input
+                    type="hidden"
+                    name="projected_sales_high"
+                    value="{{ forecast.projected_sales_high }}"
+                    min="0"
+                    step="0.01"
+                >
+
+                <input
+                    type="hidden"
+                    name="projected_sales_low"
+                    value="{{ forecast.projected_sales_low }}"
+                    min="0"
+                    step="0.01"
+                
+
+                <input
+                    type="hidden"
+                    name="labor_percent"
+                    value="{{ forecast.labor_percent }}"
+                    min="0"
+                    step="0.5"
+                >
+                
+                <input
+                    type="hidden"
+                    name="uncertainty"
+                    value="{{ forecast.uncertainty }}"
+                    min="0.5"
+                    max="1.5"
+                    step="0.5"
                 >
 
                 <button type="submit">

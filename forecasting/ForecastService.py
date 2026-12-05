@@ -168,11 +168,18 @@ class ForecastService:
             "status": status
         }
 
-    def update_forecast(self, forecast_id, projected_sales, labor_percent=18.0):
+    def update_forecast(self, forecast_id, projected_sales, labor_percent=18.0, uncertainty=1.0):
 
         labor_budget = round(projected_sales * (labor_percent / 100), 2)
 
-        self.repository.update_forecast(forecast_id, projected_sales, labor_budget)
+        history = self.repository.get_demand_history()
+        sales = [row["sales_amount"] for row in history]
+        standard_deviation = np.std(sales)
+        
+        projected_sales_high = round(projected_sales + (standard_deviation * uncertainty), 2)
+        projected_sales_low = round(projected_sales - (standard_deviation * uncertainty), 2)
+
+        self.repository.update_forecast(forecast_id, projected_sales, labor_budget, projected_sales_low, projected_sales_high)
 
     def approve_forecast(self, forecast_id):
 

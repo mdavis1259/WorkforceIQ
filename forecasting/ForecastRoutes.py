@@ -176,7 +176,6 @@ def forecast():
         labor_percent = session.get("labor_percent")
         uncertainty = session.get("uncertainty")
 
-
         # First visit to page
         if not selected_week_start:
             forecasts = []
@@ -243,10 +242,7 @@ def update_forecast():
             }])
             return str(error), 400
 
-        service.update_forecast(
-            forecast_id,
-            projected_sales
-        )
+        service.update_forecast(forecast_id, projected_sales)
     
     finally:
         conn.close()
@@ -255,10 +251,7 @@ def update_forecast():
         url_for("forecast.forecast", week_start=request.form["week_start"])
     )
 
-@forecasting_bp.route(
-    "/forecast/recalculate",
-    methods=["POST"]
-)
+@forecasting_bp.route("/forecast/recalculate", methods=["POST"])
 @login_required
 @manager_required
 def recalculate_forecast():
@@ -292,6 +285,7 @@ def recalculate_forecast():
 
         session["labor_percent"] = labor_percent
         session["uncertainty"] = uncertainty
+
 
     finally:
         if conn:

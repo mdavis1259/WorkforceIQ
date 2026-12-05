@@ -174,16 +174,18 @@ class ForecastRepository:
 
         return cursor.lastrowid
 
-    def update_forecast(self, forecast_id, projected_sales, labor_budget):
+    def update_forecast(self, forecast_id, projected_sales, labor_budget, projected_sales_low, projected_sales_high):
 
         cursor = self.conn.cursor()
 
         cursor.execute("""
             UPDATE Forecasts
             SET projected_sales = ?,
+                projected_sales_low = ?,
+                projected_sales_high = ?,
                 labor_budget = ?
             WHERE forecast_id = ?
-        """, (projected_sales, labor_budget, forecast_id))
+        """, (projected_sales, projected_sales_low, projected_sales_high, labor_budget, forecast_id))
 
         self.conn.commit()
 
