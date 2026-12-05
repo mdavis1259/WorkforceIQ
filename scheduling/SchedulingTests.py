@@ -267,7 +267,7 @@ class SchedulingTests(unittest.TestCase):
                 service.availability_service.employee_service,
                 service.employee_service,
             )
-            self.assertTrue(service.availability_service.is_employee_available(101, "2026-11-09", 1))
+            self.assertTrue(service.availability_service.is_available(101, "2026-11-09", 1))
         finally:
             conn.close()
 

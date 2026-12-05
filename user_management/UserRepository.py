@@ -116,9 +116,9 @@ class UserRepository:
 
         # Reload the record and return a complete
         # User contract object.
-        return self.get_user_by_id(cursor.lastrowid)
+        return self.get_user(cursor.lastrowid)
 
-    def get_user_by_id(self, userid):
+    def get_user(self, userid):
         """
         Retrieve a user account by its unique ID.
 
@@ -288,7 +288,7 @@ class UserRepository:
 
         # Reload the updated account and return
         # a fresh User contract object.
-        return self.get_user_by_id(user.userid)
+        return self.get_user(user.userid)
 
     def deactivate_user(self, userid):
         """
@@ -321,7 +321,7 @@ class UserRepository:
 
         self.conn.commit()
 
-        return self.get_user_by_id(userid)
+        return self.get_user(userid)
 
     def update_role(self, userid, system_role_id):
         """
@@ -361,7 +361,7 @@ class UserRepository:
 
         self.conn.commit()
 
-        return self.get_user_by_id(userid)
+        return self.get_user(userid)
     
     def set_force_password_reset(self, userid, force_password_reset):
 
@@ -375,7 +375,7 @@ class UserRepository:
 
         self.conn.commit()
 
-        return self.get_user_by_id(userid)
+        return self.get_user(userid)
 
     def reset_password(self, userid, password_hash):
         """
@@ -416,5 +416,5 @@ class UserRepository:
 
         self.conn.commit()
 
-        return self.get_user_by_id(userid)
+        return self.get_user(userid)
     

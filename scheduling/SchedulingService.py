@@ -69,7 +69,7 @@ class SchedulingService:
             )
 
         # Availability
-        if not self.availability_service.is_employee_available(
+        if not self.availability_service.is_available(
             assignment.employee_id,
             assignment.schedule_date,
             assignment.shift_id
@@ -500,7 +500,7 @@ class SchedulingService:
             available_employees = []
 
             for employee in candidate_employees:
-                if self.availability_service.is_employee_available(
+                if self.availability_service.is_available(
                     employee.employee_id,
                     schedule_date,
                     requirement.shift_id

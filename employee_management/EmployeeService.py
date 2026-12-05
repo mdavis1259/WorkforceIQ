@@ -61,6 +61,10 @@ class EmployeeService:
         return [asdict(qualification)
                 for qualification in self.repository.list_qualifications()]
 
+    def has_qualification(self, employee_id, role_id):
+        qualification_ids = self.repository.get_qualification_ids(employee_id)
+        return role_id in qualification_ids
+
     def get_system_role(self, employee_id):
         employee = self.get_employee(employee_id)
         return self.repository.get_system_role_id(employee.role_id) if employee else None

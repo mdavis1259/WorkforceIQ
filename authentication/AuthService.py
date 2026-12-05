@@ -29,6 +29,8 @@ User account information is obtained through the
 User Management module.
 """
 
+from os import system
+
 from werkzeug.security import check_password_hash
 from shared.exceptions import(
     InvalidCredentialsError,
@@ -104,11 +106,29 @@ class AuthService:
         return user
     
 
-    def get_user_by_user_id(self, userid):
+    def get_user(self, userid):
         """
         Retrieve a user account.
         """
-        return self.user_service.get_user_by_id(userid)
+        return self.user_service.get_user(userid)
+
+    def create_user(self, data):
+        """
+        Create a new user account.
+        """
+        username = data.get("username")
+        system_role_id = data.get("system_role_id")
+        employee_id = data.get("employee_id")
+        password_hash = data.get("password_hash")
+        force_password_reset = data.get("force_password_reset", True)
+
+        return self.user_service.create_user(
+            username=username,
+            system_role_id=system_role_id,
+            employee_id=employee_id,
+            password_hash=password_hash,
+            force_password_reset=force_password_reset
+        )
     
     def register(
         self,

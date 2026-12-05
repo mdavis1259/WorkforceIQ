@@ -348,7 +348,7 @@ class AvailabilityService:
                 continue
             if employee.employee_id is None:
                 raise InvalidStateError("Employee ID is missing")
-            if self.is_employee_available(employee.employee_id, workday_id, shift_id):
+            if self.is_available(employee.employee_id, workday_id, shift_id):
                 available_employees.append(employee)
         return available_employees
 
@@ -522,7 +522,7 @@ class AvailabilityService:
             by_employee.setdefault(entry.employee_id, entry)
         return AvailabilitySnapshot(day, shift_id, by_employee, time_off)
 
-    def is_employee_available(self, employee_id, date, shift_id, *, snapshot=None):
+    def is_available(self, employee_id, date, shift_id, *, snapshot=None):
         """Check if employee is available for a specific workday and shift."""
         try:
             # date is in iso format

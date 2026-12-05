@@ -522,7 +522,7 @@ def update_user(user_id):
     with auth_service() as service:
         try:
             fields = request.form
-            user = service.user_service.get_user_by_id(user_id)
+            user = service.user_service.get_user(user_id)
             if not user:
                 raise NotFoundError(f"User with id {user_id} not found.")
 

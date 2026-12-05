@@ -53,7 +53,7 @@ def load_user(user_id):
         user_repository = UserRepository(conn)
         service = UserService(user_repository)
 
-        return service.get_user_by_id(user_id)
+        return service.get_user(user_id)
 
     finally:
         conn.close()
