@@ -12,9 +12,9 @@
         <a href="{{ url_for('scheduling.shift_management') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>Shifts</a>
         <a href="{{ url_for('availability.availability_selector') }}">Availability</a>
         <a href="{{ url_for('forecast.forecast') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>Forecast</a>
-        <a href="{{ url_for('scheduling.schedule_workbench') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>Schedule</a> 
+        <a href="{{ url_for('scheduling.schedule_workbench') }}">Schedule</a> 
         <a href="{{ url_for('user.users') }}" {% if current_user.system_role_id != 3 %}hidden=true{% endif %}>Users</a>
-        <a href="{{ url_for('assistant.ai_assistant') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>AI Assistant</a>
+        <a href="{{ url_for('assistant.ai_assistant') }}">AI Assistant</a>
         
         {% if current_user.is_authenticated %}  
         <span class="navigation_bar-username">{{ current_user.username }}</span>
