@@ -330,21 +330,21 @@ class AvailabilityTests(unittest.TestCase):
         service, conn = self.get_service()
         day = "2026-11-17"
         ids = [101, 202, 203, 204, 999]
-        expected = {employee_id: service.is_employee_available(employee_id, day, 1)
+        expected = {employee_id: service.is_available(employee_id, day, 1)
                     for employee_id in ids}
         self.assertEqual(expected, {101: True, 202: False, 203: False,
                                     204: True, 999: True})
         statements = []
         conn.set_trace_callback(statements.append)
         snapshot = service.get_availability_snapshot(day, 1)
-        actual = {employee_id: service.is_employee_available(
+        actual = {employee_id: service.is_available(
             employee_id, day, 1, snapshot=snapshot) for employee_id in ids}
         self.assertEqual(actual, expected)
         self.assertEqual(len([s for s in statements if s.lstrip().upper().startswith("SELECT")]), 2)
         with self.assertRaises(ValueError):
-            service.is_employee_available(101, "2026-11-18", 1, snapshot=snapshot)
+            service.is_available(101, "2026-11-18", 1, snapshot=snapshot)
         with self.assertRaises(ValueError):
-            service.is_employee_available(101, day, 2, snapshot=snapshot)
+            service.is_available(101, day, 2, snapshot=snapshot)
 
     def test_availability_checks_missing_entries_and_approved_time_off(self):
         connection = sqlite3.connect(self.database_path)
@@ -367,9 +367,9 @@ class AvailabilityTests(unittest.TestCase):
         snapshot = service.get_availability_snapshot(day, 1)
         for employee_id, available in expected.items():
             with self.subTest(employee_id=employee_id):
-                self.assertEqual(service.is_employee_available(employee_id, day, 1), available)
+                self.assertEqual(service.is_available(employee_id, day, 1), available)
                 self.assertEqual(
-                    service.is_employee_available(employee_id, day, 1, snapshot=snapshot),
+                    service.is_available(employee_id, day, 1, snapshot=snapshot),
                     available,
                 )
     def logout(self):
@@ -943,7 +943,7 @@ class AvailabilityTests(unittest.TestCase):
             [1, 4, 3],
         )
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login_administrator()
         page = self.client.get("/time-off-all?show_cancelled=1")
         self.assertEqual(page.status_code, 200)
@@ -1035,13 +1035,13 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(b"Page 2 of 2", self.client.get(
             "/time-off-all?page=999&page_size=100").data)
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login()
         page = self.client.get("/time-off-all?page=2&page_size=100")
         self.assertIn(b"Page 2 of 2 (105 requests)", page.data)
         self.assertNotIn(b"David Example", page.data)
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login_administrator()
         page = self.client.get("/time-off-all?search=bob")
         self.assertIn(b"Page 1 of 1 (1 requests)", page.data)
@@ -2186,6 +2186,35 @@ class AvailabilityTests(unittest.TestCase):
                 conn.close()
             except Exception:
                 pass
+
+    def test_employee_navbar_opens_availability_selector(self):
+        self.login()
+
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        link = re.search(rb'<a href="([^"]+)">Availability</a>', dashboard.data)
+        self.assertIsNotNone(link)
+        self.assertEqual(link.group(1), b"/availability")
+
+        response = self.client.get(link.group(1).decode())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"View My Availability", response.data)
+        self.assertIn(b'action="/availability/101"', response.data)
+        self.assertIn(b"View Time Off", response.data)
+        self.assertNotIn(b"View an Employee", response.data)
+
+    def test_manager_and_administrator_navbar_opens_availability_selector(self):
+        for login in (self.login_manager, self.login_administrator):
+            with self.subTest(role=login.__name__):
+                login()
+                dashboard = self.client.get("/dashboard")
+                self.assertEqual(dashboard.status_code, 200)
+                self.assertIn(b'<a href="/availability">Availability</a>', dashboard.data)
+                response = self.client.get("/availability")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"View an Employee", response.data)
+                with self.client.session_transaction() as session:
+                    session.clear()
 
     def test_manager_availability_selector_lists_only_associates(self):
         self.login_manager()

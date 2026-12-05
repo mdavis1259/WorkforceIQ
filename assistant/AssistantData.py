@@ -79,7 +79,7 @@ def build_default_data():
             snapshot = service.get_availability_snapshot(date, shift_id)
             return {
                 employee_id for employee_id in employee_ids
-                if service.is_employee_available(employee_id, date, shift_id, snapshot=snapshot)
+                if service.is_available(employee_id, date, shift_id, snapshot=snapshot)
             }
         return with_service(check)
 

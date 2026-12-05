@@ -2,7 +2,7 @@ import numpy as np
 from sklearn.linear_model import LinearRegression
 from datetime import date, datetime, timedelta
 from forecasting.Forecast import Forecast
-from shared.exceptions import InsufficientHistoryError
+from shared.exceptions import InsufficientHistoryError, ValidationError
 
 
 class ForecastService:
@@ -177,11 +177,10 @@ class ForecastService:
     def approve_forecast(self, forecast_id):
 
         if not forecast_id or forecast_id == "None":
-            return api_error(
-                400,
-                "VALIDATION_ERROR",
-                "Missing forecast_id"
-            )
+            raise ValidationError([{
+                "field": "forecast_id",
+                "issue": "Forecast ID must be a valid number."
+            }])
 
         forecast_id = int(forecast_id)
 

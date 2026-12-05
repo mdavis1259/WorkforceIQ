@@ -323,14 +323,17 @@ def approve_forecast():
 
         try:
             forecast_id = int(forecast_id)
+            service.approve_forecast(forecast_id)
         except ValueError:
             error = ValidationError([{
                 "field": "forecast_id",
                 "issue": "must be a whole number."
             }])
             return str(error), 400
+        except ValidationError as error:
+            return str(error), 400
 
-        service.approve_forecast(forecast_id)
+        
     finally:
         if conn:
             conn.close()
