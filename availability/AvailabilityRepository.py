@@ -334,6 +334,14 @@ class AvailabilityRepository:
             self.rollback()
             raise
 
+    def delete_shift(self, shift_id):
+        """Deletes a shift by its ID."""
+        if not shift_id:
+            raise ValidationError([{"field": "shift_id", "issue": "is required to delete a shift"}])
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM Shifts WHERE shift_id = ?", (shift_id,))
+        self.conn.commit()
+
     def get_shift_name(self, shift_id):
         """Retrieves the name of a specific shift."""
         cursor = self.conn.cursor()
