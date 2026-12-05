@@ -69,7 +69,7 @@ class UserRepository:
             active=row["active"],
         )
 
-    def create_user(self, user):
+    def create_user(self, user, commit=True):
         """
         Persist a new User account to the database.
 
@@ -112,7 +112,8 @@ class UserRepository:
         )
 
         # Persist the new record.
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
         # Reload the record and return a complete
         # User contract object.

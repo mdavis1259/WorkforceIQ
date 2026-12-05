@@ -243,7 +243,11 @@ class AvailabilityRepository:
                 continue
             try:
                 avail_obj = self.create_availability(
-                    employee_id, entry["shift_id"], entry["workday_id"], entry["availability"]
+                    employee_id,
+                    entry["shift_id"],
+                    entry["workday_id"],
+                    entry["availability"],
+                    cursor,
                 )
                 new_availability_objects.append(avail_obj)
             except sqlite3.Error as e:
@@ -252,6 +256,7 @@ class AvailabilityRepository:
             except Exception as e:
                 self.rollback()
                 raise InvalidStateError("Error creating new availability entry") from e
+        self.commit()
         return new_availability_objects
 
     # ==========================================

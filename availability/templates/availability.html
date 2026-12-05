@@ -659,14 +659,17 @@
         event.setExtendedProp('availability', selectedAvailability);
 
         try {
+            const availabilityId = event.extendedProps.availabilityId;
+            const isPersisted = availabilityId !== null &&
+                availabilityId !== undefined && availabilityId !== '';
             const response = await fetch('{{ url_for("availability.availability_detail", employee_id=employee.employee_id) }}', {
-                method: event.id ? 'PUT' : 'POST',
+                method: isPersisted ? 'PUT' : 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': csrfToken
                 },
                 body: JSON.stringify({
-                    id: event.id,
+                    id: isPersisted ? availabilityId : null,
                     shift_name: event.title,
                     start: event.start.toISOString(),
                     end: event.end.toISOString(),
@@ -682,6 +685,7 @@
             if (!response.ok || result.status !== 'success') {
                 throw new Error(result.message || result.error?.message || 'Failed to update availability.');
             }
+            event.setExtendedProp('availabilityId', result.id);
             event.setProp('id', String(result.id));
         } catch (error) {
             console.error('Unable to save availability:', error);

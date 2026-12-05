@@ -149,6 +149,7 @@ class AuthService:
             system_role_id=system_role_id,
             employee_id=employee_id,
             password_hash=password_hash,
-            force_password_reset=True
+            force_password_reset=True,
+            commit=False,
         )
         return user

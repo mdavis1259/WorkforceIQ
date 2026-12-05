@@ -108,7 +108,8 @@ class UserService:
         system_role_id,
         employee_id,
         password_hash=None,
-        force_password_reset=True
+        force_password_reset=True,
+        commit=True,
     ):
         """
         Create a WorkforceIQ user account.
@@ -157,7 +158,7 @@ class UserService:
             force_password_reset=force_password_reset
         )
 
-        created_user = self.repository.create_user(user)
+        created_user = self.repository.create_user(user, commit=commit)
 
         return created_user, temporary_password
 
@@ -310,4 +311,3 @@ class UserService:
         # records remain valid.
         return self.repository.deactivate_user(userid)
     
-

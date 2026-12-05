@@ -161,6 +161,15 @@ class AvailabilityService:
     # ==========================================
 
     def get_weekly_grid(self, employee_id):
+        try:
+            availabilities = self._get_weekly_grid(employee_id)
+            self.availability_repository.commit()
+            return availabilities
+        except Exception:
+            self.availability_repository.rollback()
+            raise
+
+    def _get_weekly_grid(self, employee_id):
         """Get weekly availability grid for an employee.
         Returns list of dicts: {workday_id, shift_id, available}"""
         if self.employee_service.get_employee(employee_id) is None:
@@ -187,10 +196,8 @@ class AvailabilityService:
                         avail = self.availability_repository.create_availability(
                             employee_id, shift.shift_id, workday_id, 2, cursor
                         )
-                        self.availability_repository.commit()
                         availabilities.append(avail)
                     except sqlite3.Error as e:
-                        self.availability_repository.rollback()
                         self._convert_db_error(e, "creating default availability entry")
                 else:
                     availabilities.append(avail)
@@ -538,7 +545,7 @@ class AvailabilityService:
                 overlaps_time_off = employee_id in snapshot.time_off_employee_ids
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving availability for employee")
-            
+
         if availability_obj is None:
             return not overlaps_time_off
         if availability_obj.availability is None:
@@ -568,6 +575,7 @@ class AvailabilityService:
                 if avail is None:
                     events.append({
                         'id': None,
+                        'availabilityId': None,
                         'title': shift.shift_name,
                         'startTime': self._as_calendar_time(shift.start_time),
                         'endTime': self._as_calendar_time(shift.end_time),
@@ -590,6 +598,7 @@ class AvailabilityService:
                 
             events.append({
                 'id': item.employee_availability_id,
+                'availabilityId': item.employee_availability_id,
                 'title': shift_name,
                 'startTime': self._as_calendar_time(shift_start_time),
                 'endTime': self._as_calendar_time(shift_end_time),
