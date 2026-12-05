@@ -22,7 +22,7 @@ import uuid
 import hmac
 import secrets
 from datetime import (datetime, timedelta)
-from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint)
+from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint, flash)
 from flask_login import (login_required, current_user)
 from functools import wraps
 from database.connection import get_db_connection
@@ -305,7 +305,7 @@ def recalculate_forecast():
         if conn:
             conn.close()
 
-    return redirect(url_for("forecast.forecast", week_start=request.form["week_start"]))
+    return redirect(url_for("forecast.forecast", week_start=request.form.get("week_start")))
 
 @forecasting_bp.route(
     "/forecast/approve",
@@ -355,7 +355,47 @@ def approve_forecast():
 @manager_required
 def submit_historical_data():
     """ Allows the user to upload historical data in CSV format (Future Release Feature)"""
-    pass
+    if "file" not in request.files:
+        return api_error(
+            400,
+            "MISSING_FILE",
+            "CSV file is required."
+        )
+
+    file = request.files["file"]
+
+    if file.filename == "":
+        return api_error(
+            400,
+            "MISSING_FILE",
+            "CSV file is required."
+        )
+
+    conn = None
+
+    try:
+        service, conn = _build_forecast_service()
+
+        result = service.import_historical_data(request.files["file"])
+
+        flash("Historical demand data imported successfully.", "success")
+
+        return redirect(
+            url_for(
+                "forecast.forecast", 
+                week_start=request.form.get("week_start")
+            )
+        )
+    except ValidationError as error:
+        return api_error(
+            400,
+            "VALIDATION_ERROR",
+            str(error),
+            error.details
+        )
+    finally:
+        if conn:
+            conn.close()
 
 @forecasting_bp.route(
     "/api/forecasts/generate", methods=["POST"]
