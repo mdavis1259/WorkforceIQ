@@ -25,7 +25,6 @@ class AssistantService:
                 f"Role: {role_names.get(employee.role_id)}, "
                 f"Wage: ${employee.hourly_rate}/hr\n"
             )
-        print("Employee Context:\n" + context) #TODO: Remove this debug print statement in production
         return context
             
 

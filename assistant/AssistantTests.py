@@ -37,8 +37,14 @@ AVAIL = [
 
 
 def make_data():
+    def check_availability(employee_ids, day, shift_id):
+        employee_ids = set(employee_ids)
+        return {row["employee_id"] for row in AVAIL
+                if row["employee_id"] in employee_ids
+                and row["shift_id"] == shift_id and row["availability"] == 1}
+
     return AssistantData(lambda: EMPLOYEES, lambda: ROLES, lambda: QUALS,
-                         lambda: AVAIL)
+                         lambda: AVAIL, check_availability)
 
 
 class FakeClient:
@@ -272,6 +278,13 @@ class ServiceTests(unittest.TestCase):
         r = self.ask({"query_type": "QUALIFIED_FOR_SHIFT", "role_name": "Cook"})
         self.assertEqual([e["name"] for e in r["employees"]], ["Ben Lee"])
 
+    def test_qualified_shift_requires_date(self):
+        r = self.ask({"query_type": "QUALIFIED_FOR_SHIFT", "role_name": "Cook",
+                      "shift_name": "evening"},
+                     "Who is qualified as a Cook for the evening shift?")
+        self.assertEqual(r["status"], "needs_clarification")
+        self.assertIn("day", r["answer"])
+
     def test_needs_clarification(self):
         r = self.ask({"query_type": "AVAILABLE_FOR_SHIFT", "date": "friday"})
         self.assertEqual(r["status"], "needs_clarification")
@@ -316,7 +329,7 @@ class ServiceTests(unittest.TestCase):
     def test_validator_removes_rule_breakers(self):
         from assistant.RuleValidator import RuleValidator
         plan = {"candidates": [EMPLOYEES[2], EMPLOYEES[0]],
-                "context": {"shift_id": 3, "shift_name": "Evening Shift",
+                "context": {"shift_id": 3, "shift_name": "Evening Shift", "date": "2026-11-20",
                             "role": (1, "Server")}}
         out = RuleValidator(make_data()).validate(plan)
         self.assertEqual([e.employee_id for e in out["employees"]], [1])

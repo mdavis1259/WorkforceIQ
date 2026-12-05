@@ -202,12 +202,10 @@
             value="{{ search }}"
             placeholder="Search: Employee ID, name, or status"
             aria-label="Search time-off requests"
-            onkeyup="filterTable()"
         >
 
         <button type="submit" class="emp-btn">Search</button>
-    </form>
-
+        <input type="hidden" name="page_size" value="{{ page_size }}">
     <div style="display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; justify-content: space-between;">
         <div style="display: flex; gap: 15px; align-items: flex-end;">
             <div>
@@ -215,7 +213,9 @@
                 <input
                     type="date"
                     id="startDateFilter"
-                    onchange="filterTable()"
+                    name="start_date"
+                    value="{{ start_filter }}"
+                    onchange="this.form.submit()"
                     style="padding: 8px 12px; border: 1px solid #d6dce5; border-radius: 8px;"
                 >
             </div>
@@ -225,7 +225,9 @@
                 <input
                     type="date"
                     id="endDateFilter"
-                    onchange="filterTable()"
+                    name="end_date"
+                    value="{{ end_filter }}"
+                    onchange="this.form.submit()"
                     style="padding: 8px 12px; border: 1px solid #d6dce5; border-radius: 8px;"
                 >
             </div>
@@ -238,7 +240,7 @@
                         name="show_cancelled"
                         value="1"
                         {% if show_cancelled %}checked{% endif %}
-                        onchange="filterTable()"
+                        onchange="this.form.submit()"
                     >
                     Show cancelled
                 </label>
@@ -248,18 +250,20 @@
                         id="onlyFutureCheckbox"
                         name="only_future"
                         value="1"
-                        onchange="filterTable()"
+                        {% if only_future %}checked{% endif %}
+                        onchange="this.form.submit()"
                     >
                     Only future
                 </label>
-                <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}" style="display: none;">Clear</a>
+                <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}">Clear</a>
             </div>
             {% else %}
-            <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}" style="display: none;">Clear</a>
+            <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}">Clear</a>
             {% endif %}
         </div>
         <button id="newTimeOffButton" class="new-time-off-button" type="button">New Time-Off Request</button>
     </div>
+    </form>
 
     <table>
 
@@ -279,11 +283,7 @@
             <td>{{ request.employee_id }}</td>
             <td>
                 <a class="emp-link" href="{{ url_for('availability.availability_detail', employee_id=request.employee_id) }}" onclick="event.stopPropagation()">
-                    {% for emp in employees %}
-                        {% if emp.employee_id == request.employee_id %}
-                            {{ emp.first_name }} {{ emp.last_name }}
-                        {% endif %}
-                    {% endfor %}
+                    {{ employee_names.get(request.employee_id, '') }}
                 </a>
             </td>
             <td>{{ request.start_date }}</td>
@@ -310,6 +310,15 @@
         {% endfor %}
 
     </table>
+    <div role="group" aria-label="Time-off pages">
+        {% if page > 1 %}
+        <a href="{{ url_for('availability.time_off_all', page=page-1, page_size=page_size, search=search, show_cancelled=1 if show_cancelled else 0, start_date=start_filter, end_date=end_filter, only_future=1 if only_future else 0) }}">Previous</a>
+        {% endif %}
+        <span>Page {{ page }} of {{ pages }} ({{ total }} requests)</span>
+        {% if page < pages %}
+        <a href="{{ url_for('availability.time_off_all', page=page+1, page_size=page_size, search=search, show_cancelled=1 if show_cancelled else 0, start_date=start_filter, end_date=end_filter, only_future=1 if only_future else 0) }}">Next</a>
+        {% endif %}
+    </div>
 
 </div>
 
@@ -620,103 +629,5 @@
         timeOffModal.showModal();
     });
 
-    function filterTable() {
-        const searchInput = document.getElementById('searchInput').value.toLowerCase();
-        const startDateFilter = document.getElementById('startDateFilter').value;
-        const endDateFilter = document.getElementById('endDateFilter').value;
-        const showCancelledCheckbox = document.querySelector('input[name="show_cancelled"]');
-        const showCancelled = showCancelledCheckbox ? showCancelledCheckbox.checked : false;
-        const onlyFutureCheckbox = document.getElementById('onlyFutureCheckbox');
-        const onlyFuture = onlyFutureCheckbox ? onlyFutureCheckbox.checked : false;
-        
-        // Toggle Clear button visibility
-        const clearButton = document.getElementById('clearButton');
-        const hasFilters = searchInput || startDateFilter || endDateFilter || showCancelled || onlyFuture;
-        if (clearButton) {
-            clearButton.style.display = hasFilters ? 'inline' : 'none';
-        }
-
-        const table = document.querySelector('table');
-        const rows = table.querySelectorAll('tr');
-        
-        // Get today's date for "Only future" filter
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const todayString = today.toISOString().split('T')[0];
-
-        rows.forEach((row, index) => {
-            // Skip header row
-            if (index === 0) return;
-
-            const cells = row.querySelectorAll('td');
-            if (cells.length === 0) return; // Skip non-data rows
-
-            const employeeId = cells[1] ? cells[1].textContent.trim() : '';
-            const employeeName = cells[2] ? cells[2].textContent.toLowerCase() : '';
-            const startDate = cells[3] ? cells[3].textContent.trim() : '';
-            const endDate = cells[4] ? cells[4].textContent.trim() : '';
-            const status = cells[5] ? cells[5].textContent.toLowerCase() : '';
-
-            let matches = true;
-
-            // Filter by search term
-            if (searchInput) {
-                let searchMatches = false;
-                // Search by "ID: #" format
-                if (searchInput.startsWith('id:')) {
-                    const idSearch = searchInput.replace('id:', '').trim();
-                    searchMatches = employeeId.includes(idSearch);
-                } 
-                // Search by status
-                else if (['pending', 'approved', 'denied', 'cancelled'].some(s => searchInput.includes(s))) {
-                    searchMatches = status.includes(searchInput);
-                } 
-                // Search by name or ID (default)
-                else {
-                    searchMatches = employeeId.includes(searchInput) || employeeName.includes(searchInput);
-                }
-                matches = matches && searchMatches;
-            }
-
-            // Filter by date range
-            if (startDateFilter && startDate) {
-                matches = matches && startDate >= startDateFilter;
-            }
-            if (endDateFilter && endDate) {
-                matches = matches && endDate <= endDateFilter;
-            }
-
-            // Filter by cancelled status
-            if (!showCancelled && status.includes('cancelled')) {
-                matches = false;
-            }
-
-            // Filter by "Only future" - show requests where start date or end date is on or after today
-            if (onlyFuture) {
-                matches = matches && (startDate >= todayString || endDate >= todayString);
-            }
-
-            row.style.display = matches ? '' : 'none';
-        });
-    }
-
-    // Sort table by employee ID on page load
-    function sortTableByEmployeeId() {
-        const table = document.querySelector('table');
-        const tbody = Array.from(table.querySelectorAll('tr')).slice(1); // Skip header
-        
-        // Sort rows by employee ID (column 1)
-        tbody.sort((a, b) => {
-            const aId = parseInt(a.querySelectorAll('td')[1]?.textContent.trim()) || 0;
-            const bId = parseInt(b.querySelectorAll('td')[1]?.textContent.trim()) || 0;
-            return aId - bId;
-        });
-        
-        // Re-append sorted rows
-        tbody.forEach(row => table.appendChild(row));
-    }
-
-    // Sort on page load
-    document.addEventListener('DOMContentLoaded', sortTableByEmployeeId);
 </script>
 {% endblock %}

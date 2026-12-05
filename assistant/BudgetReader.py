@@ -103,9 +103,9 @@ def build_default_budget():
             connection.close()
 
     return BudgetReader(
-        load_schedule=lambda w: with_service(lambda s, f: s.get_schedule(w)),
+        load_schedule=lambda w: with_service(lambda s, f: s.create_schedule(w)),
         load_assignments=lambda sid: with_service(
-            lambda s, f: s.get_assignments(sid)),
+            lambda s, f: s.get_shift_assignments(sid)),
         load_forecasts=lambda a, b: with_service(
             lambda s, f: f.get_range(a, b)),
     )

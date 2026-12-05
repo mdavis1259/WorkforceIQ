@@ -62,15 +62,16 @@ class QueryPlanner:
             return self._clarify(f"I could not find a shift called '{intent['shift_name']}'. Known shifts: {_names(self.data.shift_names())}.")
         shift_id, shift_name = shift
         roles = self.data.role_names()
-        available_ids = self.data.available_employee_ids(shift_id)
-        candidates = [e for e in self.data.employees()
-                      if e.employee_id in available_ids]
+        candidates = self.data.employees()
         role = None
         if intent.get("role_name"):
             role = _find(intent["role_name"], roles)
             if role is None:
                 return self._clarify(f"I could not find a role called '{intent['role_name']}'. Known roles: {_names(roles)}.")
             candidates = [e for e in candidates if e.role_id == role[0]]
+        available_ids = self.data.available_employee_ids(
+            (e.employee_id for e in candidates), intent["date"], shift_id)
+        candidates = [e for e in candidates if e.employee_id in available_ids]
         return {"status": "ready", "candidates": candidates,
                 "context": {"shift_id": shift_id, "shift_name": shift_name,
                             "date": intent["date"], "role": role,
@@ -96,7 +97,10 @@ class QueryPlanner:
             shift = _find(intent["shift_name"], self.data.shift_names())
             if shift is None:
                 return self._clarify(f"I could not find a shift called '{intent['shift_name']}'. Known shifts: {_names(self.data.shift_names())}.")
-            ok = self.data.available_employee_ids(shift[0])
+            if not intent.get("date"):
+                return self._clarify("Which day do you mean (for example Friday or 2026-11-20)?")
+            ok = self.data.available_employee_ids(
+                (e.employee_id for e in candidates), intent["date"], shift[0])
             candidates = [e for e in candidates if e.employee_id in ok]
         return {"status": "ready", "candidates": candidates,
                 "context": {"shift_id": shift[0] if shift else None,

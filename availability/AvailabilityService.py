@@ -1,8 +1,19 @@
 from datetime import date, datetime, time, timedelta, timezone
+from dataclasses import dataclass
 import sqlite3
 
+from availability.Availability import Availability
 from shared.exceptions import NotFoundError, ConflictError, InvalidStateError, PermissionDeniedError, ValidationError
 from flask_login import current_user
+
+
+@dataclass(frozen=True)
+class AvailabilitySnapshot:
+    day: date
+    shift_id: int
+    entries: dict[int, Availability]
+    time_off_employee_ids: set[int]
+
 
 class AvailabilityService:
     TIME_OFF_COLORS = {
@@ -343,13 +354,33 @@ class AvailabilityService:
             return []
         return time_off_objects
 
-    def get_allowed_time_off_requests(self, current_user):
+    def get_allowed_time_off_requests(self, current_user, employees=None):
         """Get time-off requests that current user is allowed to access."""
-        time_off_objs = []
-        for employee in self.employee_service.list_employees():
-            if self.user_can_access_employee(current_user, employee):
-                time_off_objs.extend(self.get_time_off_by_employee(employee.employee_id))
-        return time_off_objs
+        if employees is None:
+            employees = self.employee_service.list_employees()
+        if current_user.system_role_id not in (1, 2, 3):
+            raise PermissionDeniedError("User must be Employee, Manager, or Administrator")
+        role_levels = {
+            role["role_id"]: role["system_role_id"]
+            for role in self.employee_service.list_roles()
+        } if current_user.system_role_id == 2 else {}
+        allowed_ids = [
+            employee.employee_id for employee in employees
+            if (employee.employee_id == current_user.employee_id
+                or current_user.system_role_id == 3
+                or (current_user.system_role_id == 2
+                    and role_levels[employee.role_id] <= 1))
+        ]
+        requests_by_employee = {employee_id: [] for employee_id in allowed_ids}
+        try:
+            requests = self.availability_repository.get_all_time_off_requests()
+        except sqlite3.Error as error:
+            self._convert_db_error(error, "retrieving time-off requests")
+        for request in requests:
+            if request.employee_id in requests_by_employee:
+                requests_by_employee[request.employee_id].append(request)
+        return [request for employee_id in allowed_ids
+                for request in requests_by_employee[employee_id]]
 
     def submit_time_off(self, data):
         """Create a new time-off request from the provided data."""
@@ -463,19 +494,39 @@ class AvailabilityService:
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving time-off request")
 
-    def is_employee_available(self, employee_id, date, shift_id):
+    def get_availability_snapshot(self, date, shift_id):
+        """Load a single shift and day's availability for repeated checks."""
+        day = datetime.fromisoformat(date).date()
+        try:
+            entries = self.availability_repository.get_availability_for_shift_and_day(
+                day.isoweekday(), shift_id)
+            time_off = self.availability_repository.get_employees_with_approved_time_off(day)
+        except sqlite3.Error as error:
+            self._convert_db_error(error, "retrieving availability for employees")
+        by_employee = {}
+        for entry in entries:
+            by_employee.setdefault(entry.employee_id, entry)
+        return AvailabilitySnapshot(day, shift_id, by_employee, time_off)
+
+    def is_employee_available(self, employee_id, date, shift_id, *, snapshot=None):
         """Check if employee is available for a specific workday and shift."""
         try:
             # date is in iso format
             date = datetime.fromisoformat(date).date()
-            workday_id = date.isoweekday()
-            availability_obj = self.availability_repository.get_matching_availability(employee_id, workday_id, shift_id)
-            overlaps_time_off = self.availability_repository.overlaps_time_off(employee_id, date)
+            if snapshot is None:
+                workday_id = date.isoweekday()
+                availability_obj = self.availability_repository.get_matching_availability(employee_id, workday_id, shift_id)
+                overlaps_time_off = self.availability_repository.overlaps_time_off(employee_id, date)
+            else:
+                if snapshot.day != date or snapshot.shift_id != shift_id:
+                    raise ValueError("Availability snapshot does not match the requested date and shift")
+                availability_obj = snapshot.entries.get(employee_id)
+                overlaps_time_off = employee_id in snapshot.time_off_employee_ids
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving availability for employee")
             
         if availability_obj is None:
-            return False
+            return not overlaps_time_off
         if availability_obj.availability is None:
             raise InvalidStateError("Availability is not set for this shift")
         return availability_obj.availability != 0 and not overlaps_time_off

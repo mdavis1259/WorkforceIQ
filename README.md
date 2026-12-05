@@ -169,7 +169,6 @@ Run User Management tests:
 ```bash
 python -m unittest user_management.UserTests -v
 ```
-
 ---
 
 # Continuous Integration
@@ -292,7 +291,8 @@ Open **AI Assistant** in the navigation bar. It is available to Managers and Adm
 
 Tips for good questions:
 
-- Name the day: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
+- Name the day for availability questions and qualification questions that name
+  a shift: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
 - Name the shift: the morning, afternoon, or evening shift.
 - Optionally name a role or qualification, such as Associate or First Aid / CPR.
 - Questions must be 3 to 500 characters.
@@ -310,6 +310,12 @@ If the question is missing a detail, the assistant asks for it (for example, "Wh
 ### How it works
 
 Llama 3.2 (through Ollama) only works out what the manager is asking. The answer itself always comes from the database and is re-checked against availability and qualification rules. If Ollama is not running or returns unusable output, a keyword parser answers the question and the page shows a notice that the AI model was not available.
+
+For a named shift and day, the assistant uses the availability service, which
+checks the matching weekday and approved time off. An unset or missing entry is
+treated as available unless the employee has approved time off for that date.
+The assistant loads a fresh, read-only snapshot for each availability-check
+pass rather than querying time off separately for every employee.
 
 ---
 
@@ -376,7 +382,8 @@ Current limitations include:
 - Limited schedule optimization rules
 - Ongoing SDS feature implementation
 - AI Assistant budget answers compare the whole week's forecast budget with the cost of the saved assignments, so a partly filled schedule can look well under budget
-- AI Assistant availability matches the weekly shift pattern, not individual dates
+- AI Assistant availability follows the availability service's weekly pattern
+  and approved time-off rules; unset entries are treated as available
 
 ---
 

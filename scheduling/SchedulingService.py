@@ -266,6 +266,9 @@ class SchedulingService:
             ]
         }
 
+    def get_schedule(self, schedule_id):
+        return self.scheduling_repository.get_schedule_by_id(schedule_id)
+    
     def get_schedule_events(self, schedule_id):
 
         assignments = self.scheduling_repository.get_shift_assignments(schedule_id)

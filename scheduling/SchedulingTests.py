@@ -753,10 +753,29 @@ class SchedulingTests(unittest.TestCase):
             0
         )
 
-    def test_generate_week_skips_employee_without_matching_availability(self):
+    def test_generate_week_assigns_employee_without_matching_availability(self):
         service, conn = self.get_service()
         try:
             conn.execute("DELETE FROM EmployeeAvailability WHERE workday_id = 1")
+            conn.commit()
+            service.create_staffing_requirement(1, 1, 1, 1)
+
+            schedule, _ = service.generate_week("2026-11-09")
+            assignments = service.get_shift_assignments(schedule.schedule_id)
+        finally:
+            conn.close()
+
+        self.assertEqual(len(assignments), 1)
+        self.assertEqual(assignments[0].employee_id, 101)
+
+    def test_generate_week_skips_time_off_without_matching_availability(self):
+        service, conn = self.get_service()
+        try:
+            conn.execute("DELETE FROM EmployeeAvailability WHERE workday_id = 1")
+            conn.execute(
+                "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+                "VALUES (101, '2026-11-09', '2026-11-09', 'Approved')"
+            )
             conn.commit()
             service.create_staffing_requirement(1, 1, 1, 1)
 

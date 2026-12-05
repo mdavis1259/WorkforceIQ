@@ -84,9 +84,6 @@ def csrf_is_valid():
         or request.form.get("csrf_token", "")
     )
 
-    print("EXPECTED:", expected)
-    print("SENT:", sent)
-
     return(
         bool(expected)
         and hmac.compare_digest(
@@ -427,8 +424,6 @@ def shift_management():
     try:
 
         data = service.get_shift_management_data()
-
-        print(data["workdays"])
 
         return render_template(
             "shift_management.html",
