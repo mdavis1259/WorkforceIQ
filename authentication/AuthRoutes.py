@@ -96,31 +96,6 @@ def auth_service():
 def is_api_request():
     return request.path.startswith("/api/")
 
-# Registration for new users.
-@auth_bp.route("/register", methods=["POST"])
-
-# TODO (ARCH-1 Follow-up)
-#
-# Registration currently spans:
-#   Roles
-#   Employees
-#   Users
-#
-# Transaction management remains in the route
-# until EmployeeService and EmployeeRepository
-# are implemented and registration can be
-# coordinated entirely through service contracts.
-def register():
-    # Get form data and validate
-    fields = {
-        "username": request.form.get("username", "").strip(),
-        "password": request.form.get("password", ""),
-        "first_name": request.form.get("first_name", "").strip(),
-        "last_name": request.form.get("last_name", "").strip(),
-        "job_title": request.form.get("job_title", "").strip(),
-        "level": request.form.get("level", "").strip(),
-        "hourly_rate": request.form.get("hourly_rate", request.form.get("hourly_rate", "")).strip(),
-    }
 def forbidden(message="You do not have permission to do that."):
     if is_api_request():
         return api_error(403, "FORBIDDEN", message)

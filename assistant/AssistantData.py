@@ -10,6 +10,9 @@ from dataclasses import asdict
 from dataclasses import asdict
 
 
+from dataclasses import asdict
+
+
 class AssistantData:
     def __init__(self, load_employees, load_roles, load_qualifications,
                  load_availability, check_availability, load_shifts=None):
