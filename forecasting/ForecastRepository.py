@@ -212,3 +212,23 @@ class ForecastRepository:
         self.conn.commit()
 
         return cursor.lastrowid
+
+    def add_demand_history(self, demand_date, sales_amount, commit=True):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+            INSERT INTO DemandHistory
+            (
+                demand_date,
+                sales_amount
+            )
+            VALUES (?, ?)
+        """, (
+            demand_date, sales_amount
+        ))
+
+        if commit:
+            self.conn.commit()
+
+        return cursor.lastrowid

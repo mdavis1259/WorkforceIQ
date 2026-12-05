@@ -294,11 +294,48 @@
                 type="hidden"
                 name="week_start"
                 value="{{ selected_week_start }}">
+            >
 
         <button type="submit">
            Update Forecast
         </button>
     </form>
+        <div class="setting">
+            <label>
+                Historical Demand Import
+            </label>
+
+            <form
+                method="POST"
+                action="/api/forecasts/submit"
+                enctype="multipart/form-data">
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+
+                <input
+                    type="hidden"
+                    name="{{ selected_week_start }}"
+                >
+
+                <input
+                    type="file"
+                    name="file"
+                    accept=".csv"
+                    required
+                >
+
+                <button type="submit">
+                    Import Historical Data
+                </button>
+            </form>
+            <p class="settings-note">
+                Upload a CSV containing demand_date and sales_amount
+                columns to add historical demand records.
+            </p>
+        </div>
 </div>
 
 <div class="forecast-legend">
