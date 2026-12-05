@@ -252,7 +252,7 @@ class AvailabilityService:
             return False
         return True
 
-    def update_availability(self, data, employee_id):
+    def update_availability(self, data, employee_id, *, create_only=False):
         """Update availability row to match new data provided by the user."""
         if not isinstance(data, dict):
             raise ValidationError([{"field": "body", "issue": "Request body must be a JSON object"}])
@@ -277,6 +277,19 @@ class AvailabilityService:
         workday_id = start.isoweekday()
         
         employee_availability_id = self._validate_employee_availability_id(data.get("id"))
+        if create_only:
+            if employee_availability_id is not None:
+                raise ValidationError([{"field": "id", "issue": "must not be provided when creating availability"}])
+            try:
+                existing = self.availability_repository.get_matching_availability(
+                    employee_id, workday_id, shift_id
+                )
+            except sqlite3.Error as e:
+                self._convert_db_error(e, "checking for existing availability")
+            if existing is not None:
+                raise ConflictError("Availability already exists; use PUT to change it")
+            return self.create_availability(employee_id, shift_id, workday_id, availability)
+
         if employee_availability_id is None:
             return self.create_availability(employee_id, shift_id, workday_id, availability)
 
@@ -391,9 +404,10 @@ class AvailabilityService:
         
         start, end = self._extract_time_off_dates(data)
         self._validate_time_off_date_range(start, end)
+        start_date, end_date = start.isoformat(), end.isoformat()
 
         try:
-            if self.availability_repository.check_time_off_overlap(employee_id, start, end):
+            if self.availability_repository.check_time_off_overlap(employee_id, start_date, end_date):
                 raise ConflictError("Dates overlap an existing time-off request")
         except sqlite3.Error as e:
             self.availability_repository.rollback()
@@ -401,7 +415,7 @@ class AvailabilityService:
 
         try:
             time_off = self.availability_repository.create_time_off_request(
-                employee_id, start, end
+                employee_id, start_date, end_date
             )
         except sqlite3.Error as e:
             self.availability_repository.rollback()
