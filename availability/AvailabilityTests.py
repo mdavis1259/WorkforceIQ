@@ -2,6 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+import warnings
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -513,11 +514,13 @@ class AvailabilityTests(unittest.TestCase):
         start = date.today()
         end = start + timedelta(days=1)
         csrf_token = self.set_csrf_token()
-        response = self.client.post(
-            "/api/time-off-requests",
-            json={"start_date": start.isoformat(), "end_date": end.isoformat(), "employee_id": 202},
-            headers={"X-CSRF-Token": csrf_token},
-        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            response = self.client.post(
+                "/api/time-off-requests",
+                json={"start_date": start.isoformat(), "end_date": end.isoformat(), "employee_id": 202},
+                headers={"X-CSRF-Token": csrf_token},
+            )
 
         self.assertEqual(response.status_code, 201)
         events = response.get_json()["background_events"]
@@ -1327,20 +1330,46 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(b'id="availableButton"', response.data)
         self.assertIn(b'id="busyButton"', response.data)
 
-    def test_availability_route_creates_then_updates_calendar_event(self):
+    def test_availability_route_posts_new_event_then_puts_availability_change(self):
         self.login()
 
         csrf_token = self.set_csrf_token()
-        created = self.client.post("/availability/101", json=self.calendar_event(), headers={"X-CSRF-Token": csrf_token})
+        created = self.client.post(
+            "/availability/101",
+            json=self.calendar_event(availability=0),
+            headers={"X-CSRF-Token": csrf_token},
+        )
 
-        self.assertEqual(created.status_code, 200)
+        self.assertEqual(created.status_code, 201)
         availability_id = created.get_json()["id"]
         self.assertEqual(availability_id, 3)
 
-        csrf_token = self.set_csrf_token()
-        updated = self.client.post(
+        repeated_post = self.client.post(
             "/availability/101",
-            json=self.calendar_event(id=availability_id, availability=2),
+            json=self.calendar_event(availability=1),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+        self.assertEqual(repeated_post.status_code, 409)
+        self.assertEqual(repeated_post.get_json()["status"], "error")
+        post_with_id = self.client.post(
+            "/availability/101",
+            json=self.calendar_event(id=availability_id, availability=1),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+        self.assertEqual(post_with_id.status_code, 400)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT availability FROM EmployeeAvailability "
+                "WHERE employee_availability_id = ?",
+                (availability_id,),
+            ),
+            [(0,)],
+        )
+
+        csrf_token = self.set_csrf_token()
+        updated = self.client.put(
+            "/availability/101",
+            json=self.calendar_event(id=availability_id, availability=1),
             headers={"X-CSRF-Token": csrf_token},
         )
 
@@ -1353,8 +1382,20 @@ class AvailabilityTests(unittest.TestCase):
                 "WHERE employee_availability_id = ?",
                 (availability_id,),
             ),
-            [(2,)],
+            [(1,)],
         )
+
+    def test_availability_route_put_requires_existing_availability_id(self):
+        self.login()
+
+        response = self.client.put(
+            "/availability/101",
+            json=self.calendar_event(),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["status"], "error")
 
     # ==========================================
     # Rollback Tests
@@ -1716,7 +1757,7 @@ class AvailabilityTests(unittest.TestCase):
         )
 
         self.assertEqual(invalid.status_code, 400)
-        self.assertEqual(invalid.get_json()["error"]["code"], "VALIDATION_ERROR")
+        self.assertEqual(invalid.get_json()["status"], "error")
         self.assertEqual(other_employees_record.status_code, 403)
         self.assertEqual(
             self.read_rows(
@@ -1809,7 +1850,7 @@ class AvailabilityTests(unittest.TestCase):
         created = self.client.post(
             "/availability/203", json=self.calendar_event(), headers={"X-CSRF-Token": self.set_csrf_token()}
         )
-        self.assertEqual(created.status_code, 200)
+        self.assertEqual(created.status_code, 201)
         self.assertEqual(
             self.read_rows(
                 "SELECT employee_id FROM EmployeeAvailability "
