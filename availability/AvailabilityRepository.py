@@ -243,6 +243,13 @@ class AvailabilityRepository:
     # Shifts
     # ==========================================
 
+    def list_shifts(self):
+        """Retrieves all shifts."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM Shifts")
+        rows = cursor.fetchall()
+        return [self.row_to_shift(row) for row in rows]
+
     def get_shift(self, shift_name, start_time, end_time):
         """Retrieves a shift by name and times."""
         cursor = self.conn.cursor()

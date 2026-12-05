@@ -6,6 +6,9 @@ availability module. The four loaders are injectable so tests use fakes.
 """
 
 
+from dataclasses import asdict
+
+
 class AssistantData:
     def __init__(self, load_employees, load_roles, load_qualifications,
                  load_availability, load_shifts=None):
@@ -67,11 +70,7 @@ def build_default_data():
             employee_service = EmployeeService(EmployeeRepository(connection))
             availability_service = AvailabilityService(
                 AvailabilityRepository(connection), employee_service)
-            scheduling_service = SchedulingService(
-                SchedulingRepository(connection), employee_service,
-                ForecastService(ForecastRepository(connection)),
-                availability_service)
-            return [dict(row) for row in scheduling_service.list_shifts()]
+            return [asdict(shift) for shift in availability_service.list_shifts()]
         finally:
             connection.close()
 

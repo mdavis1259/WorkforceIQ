@@ -660,6 +660,9 @@ class AvailabilityService:
     #==========================================
     # HELPER FUNCTIONS FOR SCHEDULING
     #==========================================
+    def list_shifts(self):
+        return self.availability_repository.list_shifts()
+    
     def get_shift_name_by_id(self,shift_id):
         return self.availability_repository.get_shift_name(shift_id)
 
