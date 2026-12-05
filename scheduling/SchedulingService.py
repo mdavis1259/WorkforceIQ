@@ -137,28 +137,37 @@ class SchedulingService:
         return True
 
     def save_shift_assignments(self, shift_id, payload):
+        try:
+            result = self._save_shift_assignments(shift_id, payload)
+            self.scheduling_repository.commit()
+            return result
+        except Exception:
+            self.scheduling_repository.rollback()
+            raise
+
+    def _save_shift_assignments(self, shift_id, payload):
 
         self.ensure_schedule_is_editable(payload["schedule_id"])
 
-        self.delete_shift_assignments(payload["schedule_id"], payload["shift_id"], payload["schedule_date"])
+        self.scheduling_repository.delete_shift_assignments(
+            payload["schedule_id"],
+            shift_id,
+            payload["schedule_date"],
+            commit=False,
+        )
 
         for assignment in payload["assignments"]:
             if not assignment["employee_id"]:
                 continue
 
-            employee = self.employee_service.get_employee(assignment["employee_id"])
-            employee_name = f"{employee.first_name} {employee.last_name}"
-            role_name = self.employee_service.get_role_name_by_role_id(assignment["role_id"])
-
             self.create_shift_assignment(
                 schedule_id=payload["schedule_id"],
                 employee_id=assignment["employee_id"],
-                employee_name=employee_name,
                 role_id=assignment["role_id"],
-                role_name=role_name,
                 shift_id=shift_id,
                 schedule_date=payload["schedule_date"],
-                hours=8
+                hours=8,
+                commit=False,
             )
 
     def delete_shift_assignments(self, schedule_id, shift_id, schedule_date):
@@ -171,7 +180,8 @@ class SchedulingService:
         role_id, 
         shift_id, 
         schedule_date, 
-        hours
+        hours,
+        commit=True,
     ):
     
         if schedule_id is None:
@@ -193,7 +203,8 @@ class SchedulingService:
             role_name,
             shift_id,
             schedule_date,
-            hours
+            hours,
+            commit=commit,
         )
 
     def update_shift_assignment(self, week_start, assignment_id, role_id, employee_id, workday_id):
@@ -402,7 +413,7 @@ class SchedulingService:
     # SCHEDULE GENERATION
     # ===================================================
 
-    def create_schedule(self, week_start):
+    def create_schedule(self, week_start, commit=True):
         
         if not week_start:
             raise ValidationError("Week start date is required.")
@@ -411,7 +422,7 @@ class SchedulingService:
         if existing:
             return existing
 
-        return self.scheduling_repository.create_schedule(week_start)
+        return self.scheduling_repository.create_schedule(week_start, commit=commit)
 
     def get_schedule_date(self, week_start, workday_id):
         start = datetime.fromisoformat(week_start).date()
@@ -436,10 +447,18 @@ class SchedulingService:
             raise ForecastMissingError()
 
     def generate_week(self, week_start):
+        try:
+            result = self._generate_week(week_start)
+            self.scheduling_repository.commit()
+            return result
+        except Exception:
+            self.scheduling_repository.rollback()
+            raise
 
+    def _generate_week(self, week_start):
         self.validate_forecast_exists(week_start)
 
-        schedule = self.create_schedule(week_start)
+        schedule = self.create_schedule(week_start, commit=False)
 
         summary = {
             "requirements_processed": 0,
@@ -561,7 +580,8 @@ class SchedulingService:
                     assignment.role_id,
                     assignment.shift_id,
                     assignment.schedule_date,
-                    assignment.hours
+                    assignment.hours,
+                    commit=False,
                 )
 
                 labor_cost = employee.hourly_rate * 8

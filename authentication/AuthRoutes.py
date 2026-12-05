@@ -309,6 +309,7 @@ def register():
                 role_id = service.employee_service.create_role(
                     role_name=fields["job_title"].strip(),
                     system_role_id=system_role_id,
+                    commit=False,
                 )
             else:
                 role_id = role["role_id"]
@@ -320,7 +321,10 @@ def register():
                 "hourly_rate": float(fields["hourly_rate"]),
             }
 
-            employee_id = service.employee_service.create_employee(data).employee_id
+            employee_id = service.employee_service.create_employee(
+                data,
+                commit=False,
+            ).employee_id
 
             user = service.register(
                 username=fields["username"],

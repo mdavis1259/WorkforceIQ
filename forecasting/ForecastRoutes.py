@@ -288,9 +288,10 @@ def recalculate_forecast():
     try:
         service, conn = _build_forecast_service()
 
-        service.update_draft_forecasts(labor_percent=labor_percent, uncertainty=uncertainty)
-
-        service.generate_draft_forecast(labor_percent=labor_percent, uncertainty=uncertainty)
+        service.recalculate_draft_forecasts(
+            labor_percent=labor_percent,
+            uncertainty=uncertainty,
+        )
 
         session["labor_percent"] = labor_percent
         session["uncertainty"] = uncertainty

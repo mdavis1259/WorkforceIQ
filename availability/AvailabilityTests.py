@@ -14,7 +14,12 @@ from availability.AvailabilityRepository import AvailabilityRepository
 from availability.AvailabilityService import AvailabilityService
 from employee_management.EmployeeRepository import EmployeeRepository
 from employee_management.EmployeeService import EmployeeService
-from shared.exceptions import ValidationError, NotFoundError, ConflictError
+from shared.exceptions import (
+    ValidationError,
+    NotFoundError,
+    ConflictError,
+    InvalidStateError,
+)
 
 
 class AvailabilityTests(unittest.TestCase):
@@ -428,6 +433,7 @@ class AvailabilityTests(unittest.TestCase):
             saved_event,
             {
                 "id": 1,
+                "availabilityId": 1,
                 "title": "Morning Shift",
                 "startTime": "08:00",
                 "endTime": "12:00",
@@ -439,6 +445,7 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(
             {
                 "id": None,
+                "availabilityId": None,
                 "title": "Morning Shift",
                 "startTime": "08:00",
                 "endTime": "12:00",
@@ -1058,8 +1065,8 @@ class AvailabilityTests(unittest.TestCase):
         self.assertTrue(service.is_available(202, tuesday_date, 2))
         # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
         self.assertTrue(service.is_available(101, tuesday_date, 1))
-        # Employee 101 on Tuesday shift 2 has no record, should return False
-        self.assertFalse(service.is_available(101, tuesday_date, 2))
+        # Employee 101 on Tuesday shift 2 has no record, so defaults to available.
+        self.assertTrue(service.is_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1099,6 +1106,18 @@ class AvailabilityTests(unittest.TestCase):
 
         # Employee 202 is available on Tuesday shift 2, but has approved time-off, should return False
         self.assertFalse(service.is_available(202, tuesday_date, 2))
+
+    def test_is_available_without_row_respects_approved_time_off(self):
+        service, conn = self.get_service()
+        conn.execute(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, ?, ?, ?)",
+            (101, "2026-11-23", "2026-11-25", "Approved"),
+        )
+        conn.commit()
+
+        self.assertFalse(service.is_available(101, "2026-11-24", 2))
+        self.assertTrue(service.is_available(101, "2026-11-26", 2))
 
     def test_is_available_returns_true_when_time_off_is_pending(self):
         service, _ = self.get_service()
@@ -1420,8 +1439,79 @@ class AvailabilityTests(unittest.TestCase):
         
         with self.assertRaises(Exception):
             service.get_availability_by_employee(101)
-        
+
         self.assertTrue(rollback_called, "Rollback should be called on database error")
+
+    def test_get_weekly_grid_rolls_back_prior_inserts_on_later_error(self):
+        service, conn = self.get_service()
+        original_create = service.availability_repository.create_availability
+        initial_rows = conn.execute(
+            "SELECT employee_id, shift_id, workday_id, availability "
+            "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+        ).fetchall()
+        create_calls = 0
+
+        def fail_on_second_create(*args, **kwargs):
+            nonlocal create_calls
+            create_calls += 1
+            if create_calls == 2:
+                raise sqlite3.OperationalError("Simulated database error")
+            return original_create(*args, **kwargs)
+
+        service.availability_repository.create_availability = fail_on_second_create
+
+        with self.assertRaises(ValidationError):
+            service.get_weekly_grid(101)
+
+        self.assertEqual(create_calls, 2)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT employee_id, shift_id, workday_id, availability "
+                "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+            ),
+            [tuple(row) for row in initial_rows],
+        )
+
+    def test_replace_weekly_grid_rolls_back_deletions_and_inserts_on_error(self):
+        service, conn = self.get_service()
+        conn.execute(
+            "INSERT INTO EmployeeAvailability "
+            "(employee_id, shift_id, workday_id, availability) VALUES (202, 1, 3, 1)"
+        )
+        conn.commit()
+        initial_rows = conn.execute(
+            "SELECT employee_id, shift_id, workday_id, availability "
+            "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+        ).fetchall()
+        original_create = service.availability_repository.create_availability
+        create_calls = 0
+
+        def fail_on_second_create(*args, **kwargs):
+            nonlocal create_calls
+            create_calls += 1
+            if create_calls == 2:
+                raise sqlite3.OperationalError("Simulated database error")
+            return original_create(*args, **kwargs)
+
+        service.availability_repository.create_availability = fail_on_second_create
+
+        with self.assertRaises(InvalidStateError):
+            service.replace_weekly_grid(
+                101,
+                [
+                    {"workday_id": 1, "shift_id": 1, "availability": 1},
+                    {"workday_id": 3, "shift_id": 1, "availability": 0},
+                ],
+            )
+
+        self.assertEqual(create_calls, 2)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT employee_id, shift_id, workday_id, availability "
+                "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+            ),
+            [tuple(row) for row in initial_rows],
+        )
 
     def test_decide_time_off_rolls_back_on_database_error(self):
         """Verify rollback is called when updating time-off status fails"""

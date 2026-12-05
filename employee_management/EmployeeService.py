@@ -70,7 +70,7 @@ class EmployeeService:
         return self.repository.get_system_role_id(employee.role_id) if employee else None
 
     # ----- writes -------------------------------------------------
-    def create_employee(self, data):
+    def create_employee(self, data, commit=True):
         """Create an employee. data may include qualification_ids."""
         clean = self._validate(data)
         qualification_ids = self._validate_qualification_ids(
@@ -79,7 +79,8 @@ class EmployeeService:
         try:
             employee_id = self.repository.insert_employee(clean)
             self.repository.replace_qualifications(employee_id, qualification_ids)
-            self.repository.commit()
+            if commit:
+                self.repository.commit()
         except Exception:
             self.repository.rollback()
             raise
@@ -134,7 +135,7 @@ class EmployeeService:
             raise
         return self.get_employee(employee_id)
 
-    def create_role(self, role_name, system_role_id):
+    def create_role(self, role_name, system_role_id, commit=True):
         try:
             new_id = self.repository.create_role(
                 role_name=role_name,
@@ -145,7 +146,8 @@ class EmployeeService:
             self.repository.rollback()
             raise
 
-        self.repository.commit()
+        if commit:
+            self.repository.commit()
         return new_id
 
     # ----- helpers ------------------------------------------------

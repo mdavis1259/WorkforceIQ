@@ -77,6 +77,7 @@ class AuthServiceTests(unittest.TestCase):
             employee_id=11,
             password_hash="hashed-password",
             force_password_reset=True,
+            commit=False,
         )
 
 

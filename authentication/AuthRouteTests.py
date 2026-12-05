@@ -228,10 +228,51 @@ class AuthRouteTests(RouteTestCase):
             "last_name": "Employee",
             "role_id": 1,
             "hourly_rate": 20.0,
-        })
+        }, commit=False)
         service.register.assert_called_once()
         self.assertEqual(service.register.call_args.kwargs["system_role_id"], 2)
         auth_repo.commit.assert_called_once()
+
+    def test_registration_rolls_back_role_and_employee_when_user_insert_fails(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            """
+            CREATE TRIGGER reject_registration_user
+            BEFORE INSERT ON Users
+            WHEN NEW.username = 'newuser'
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated database error');
+            END;
+            """
+        )
+        connection.commit()
+        connection.close()
+
+        response = self.client.post(
+            "/register",
+            data=self.post_data({
+                "username": "newuser",
+                "password": PASSWORD,
+                "first_name": "Ari",
+                "last_name": "Employee",
+                "job_title": "New Position",
+                "level": "Manager",
+                "hourly_rate": "20.00",
+            }),
+        )
+
+        self.assertEqual(response.status_code, 400)
+        connection = sqlite3.connect(self.database_path)
+        try:
+            counts = {
+                table: connection.execute(
+                    f"SELECT COUNT(*) FROM {table}"
+                ).fetchone()[0]
+                for table in ("Roles", "Employees", "Users")
+            }
+        finally:
+            connection.close()
+        self.assertEqual(counts, {"Roles": 1, "Employees": 1, "Users": 2})
 
     def test_disabled_user_login_shows_error(self):
         connection = sqlite3.connect(self.database_path)

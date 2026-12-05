@@ -5,6 +5,12 @@ class ForecastRepository:
     def __init__(self, conn):
         self.conn = conn
 
+    def commit(self):
+        self.conn.commit()
+
+    def rollback(self):
+        self.conn.rollback()
+
     def row_to_forecast(self, row):
         return Forecast(
             forecast_id=row["forecast_id"],
@@ -36,7 +42,7 @@ class ForecastRepository:
 
         return cursor.fetchall()
 
-    def delete_draft_forecasts(self):
+    def delete_draft_forecasts(self, commit=True):
         cursor = self.conn.cursor()
         status = "Draft"
 
@@ -44,7 +50,8 @@ class ForecastRepository:
             DELETE FROM Forecasts
             WHERE status = ?
         """, (status,))
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
     def clear_forecasts(self):
         """
@@ -67,7 +74,8 @@ class ForecastRepository:
         projected_sales_high,
         required_labor_hours,
         labor_budget,
-        status="Draft"
+        status="Draft",
+        commit=True,
     ):
         """
         Persist a forecast record.
@@ -97,7 +105,8 @@ class ForecastRepository:
             status
         ))
 
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
         return cursor.lastrowid
 
