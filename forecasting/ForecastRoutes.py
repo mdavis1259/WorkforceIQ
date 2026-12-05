@@ -200,7 +200,7 @@ def forecast():
 
         try:
             if len(forecasts) < expected_days:
-                service.generate_forecast(selected_week_start)
+                service.generate_forecast(selected_week_start, labor_percent=labor_percent or 18.0, uncertainty=uncertainty or 1.0)
                 forecasts = service.get_range(selected_week_start, end_date)
         except ValueError as error:
             return str(_forecast_validation_error(error)), 400
@@ -211,10 +211,7 @@ def forecast():
         if conn:
             conn.close()
 
-@forecasting_bp.route(
-    "/forecast/update",
-    methods=["POST"]
-)
+@forecasting_bp.route("/forecast/update", methods=["POST"])
 @login_required
 @manager_required
 def update_forecast():
@@ -242,7 +239,24 @@ def update_forecast():
             }])
             return str(error), 400
 
-        service.update_forecast(forecast_id, projected_sales)
+        try:
+            labor_percent = float(request.form["labor_percent"])
+        except ValueError:
+            error = ValidationError([{
+                "field": "labor_percent",
+                "issue": "must be a number."
+            }])
+            return str(error), 400
+
+        try:
+            uncertainty = float(request.form["uncertainty"])
+        except ValueError:
+            error = ValidationError([{
+                "field": "uncertainty",
+                "issue": "must be a number."
+            }])
+
+        service.update_forecast(forecast_id, projected_sales, labor_percent, uncertainty)
     
     finally:
         conn.close()
