@@ -208,6 +208,15 @@ dialog::backdrop {
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
 }
 
+.btn:disabled,
+.btn:disabled:hover {
+    background: #a7adb3;
+    color: #e7e9eb;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
 /* ==========================
    DASHBOARD
    ========================== */
