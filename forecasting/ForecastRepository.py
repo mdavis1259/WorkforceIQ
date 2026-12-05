@@ -74,6 +74,8 @@ class ForecastRepository:
         projected_sales_high,
         required_labor_hours,
         labor_budget,
+        labor_percent,
+        uncertainty,
         status="Draft",
         commit=True,
     ):
@@ -92,9 +94,11 @@ class ForecastRepository:
                 projected_sales_high,
                 required_labor_hours,
                 labor_budget,
+                labor_percent,
+                uncertainty,
                 status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             forecast_date,
             projected_sales,
@@ -102,6 +106,8 @@ class ForecastRepository:
             projected_sales_high,
             required_labor_hours,
             labor_budget,
+            labor_percent,
+            uncertainty,
             status
         ))
 
