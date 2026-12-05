@@ -1,3 +1,23 @@
+"""Routes for the Forecasting module.
+
+Routes handle requests and responses; forecasting logic and database access
+live in ForecastService.py and ForecastRepository.py.
+
+Pages (HTML)
+    GET/POST  /forecast              managers; view or select a forecast period
+    POST      /forecast/update       managers; update projected sales
+    POST      /forecast/recalculate  managers; recalculate draft forecasts
+    GET/POST  /forecast/approve      managers; approve a forecast
+
+API (JSON)
+    POST  /api/forecasts/submit    managers; historical data upload (not implemented)
+    POST  /api/forecasts/generate  managers; generate forecasts
+    GET   /api/forecasts?from=&to  managers; retrieve forecasts (from and to are optional)
+
+Authenticated POST/PUT/PATCH/DELETE requests require a CSRF token in the
+X-CSRF-Token header or a csrf_token form field.
+"""
+
 import uuid
 import hmac
 import secrets

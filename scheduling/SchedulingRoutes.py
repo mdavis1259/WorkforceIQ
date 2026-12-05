@@ -1,3 +1,36 @@
+"""Routes for the Scheduling module.
+
+Routes handle requests and responses; scheduling logic and database access
+live in SchedulingService.py and SchedulingRepository.py.
+
+Pages (HTML)
+    GET   /schedule                                      signed-in users; schedule workbench
+    POST  /schedule/generate                             signed-in users; generate a schedule
+    GET   /shift_management                              managers; manage shifts and staffing
+    POST  /shift_management/workdays                     managers; update active workdays
+    POST  /shift_management/create_shift                 managers; create a shift
+    POST  /shift_management/delete_shift/<shift_id>      managers; delete a shift
+    POST  /shift_management/update_shift/<shift_id>      managers; update a shift
+    POST  /shift_management/create_staffing_requirement  managers; create staffing requirements
+    POST  /shift_management/delete_staffing_requirement  managers; delete a staffing requirement
+    POST  /shift_management/update_staffing_requirement  managers; update a staffing requirement
+
+API (JSON)
+    POST    /api/schedules/generate                          managers; generate a draft
+    GET     /api/schedules                                   signed-in users; get a week
+    GET     /api/schedules/events                            signed-in users; get calendar events
+    GET     /api/schedules/shifts/<shift_id>                 signed-in users; get shift details
+    POST    /api/schedules/shifts/<shift_id>/assignments     managers; save shift assignments
+    POST    /api/schedules/assignments                       managers; add an assignment
+    PUT     /api/schedules/assignments/<assignment_id>       managers; update an assignment
+    DELETE  /api/schedules/assignments/<assignment_id>       managers; remove an assignment
+    GET     /api/schedules/cost                              managers; compare cost to budget
+    POST    /api/schedules/approve                           managers; approve a week
+
+Authenticated POST/PUT/PATCH/DELETE requests require a CSRF token in the
+X-CSRF-Token header or a csrf_token form field.
+"""
+
 from flask import (
     Blueprint,
     jsonify,
