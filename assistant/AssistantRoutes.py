@@ -1,3 +1,16 @@
+"""Routes for the Assistant module.
+
+Routes handle requests and responses; assistant queries and health checks
+are delegated to Controller.py.
+
+Pages (HTML)
+    GET/POST  /ai                    signed-in users; view or submit a question
+
+API (JSON)
+    POST  /api/assistant/query       signed-in users; submit a question
+    GET   /api/assistant/health      signed-in users; check assistant health
+"""
+
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import login_required
 
