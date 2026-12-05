@@ -34,7 +34,7 @@ body {
 /* ==========================
    NAVIGATION
    ========================== */
-.navbar {
+.navigation_bar {
     background: var(--primary);
     padding: 15px 30px;
     box-shadow: 0 2px 10px rgba(0,0,0,.15);
@@ -43,34 +43,34 @@ body {
     gap: 25px;
 }
 
-.navbar ul {
+.navigation_bar ul {
     list-style: none;
     display: flex;
     gap: 25px;
 }
 
-.navbar a,
-.navbar-text {
+.navigation_bar a,
+.navigation_bar-text {
     color: white;
     text-decoration: none;
     font-weight: 600;
 }
 
-.navbar a {
+.navigation_bar a {
     transition: opacity 0.2s ease;
 }
 
-.navbar a:hover {
+.navigation_bar a:hover {
     opacity: 0.8;
 }
 
-.navbar-username {
+.navigation_bar-username {
     margin-left: auto;
     color: white;
     font-weight: 600;
 }
 
-.navbar-logout {
+.navigation_bar-logout {
     margin-left: 5px;
     color: white;
     background: none;
@@ -81,11 +81,11 @@ body {
     padding: 0;
 }
 
-.navbar form {
+.navigation_bar form {
     margin: 0;
 }
 
-.navbar-logout:hover {
+.navigation_bar-logout:hover {
     opacity: 0.8;
 }
 

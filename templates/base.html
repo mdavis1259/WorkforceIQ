@@ -6,7 +6,7 @@
 </head>
 <body>
 
-    <nav class="navbar">
+    <nav class="navigation_bar">
         <a href="{{ url_for('dashboard') }}">Dashboard</a>
         <a href="{{ url_for('employee.employees') }}">Employees</a>
         <a href="{{ url_for('scheduling.shift_management') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>Shifts</a>
@@ -17,10 +17,10 @@
         <a href="{{ url_for('assistant.ai_assistant') }}" {% if current_user.system_role_id == 1 %}hidden=true{% endif %}>AI Assistant</a>
         
         {% if current_user.is_authenticated %}  
-        <span class="navbar-username">{{ current_user.username }}</span>
+        <span class="navigation_bar-username">{{ current_user.username }}</span>
         <form action="{{ url_for('auth.logout') }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="navbar-logout">Logout</button>
+            <button type="submit" class="navigation_bar-logout">Logout</button>
         </form>
         {% endif %}
     </nav>
