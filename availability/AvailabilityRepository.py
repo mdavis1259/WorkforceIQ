@@ -243,7 +243,11 @@ class AvailabilityRepository:
                 continue
             try:
                 avail_obj = self.create_availability(
-                    employee_id, entry["shift_id"], entry["workday_id"], entry["availability"]
+                    employee_id,
+                    entry["shift_id"],
+                    entry["workday_id"],
+                    entry["availability"],
+                    cursor,
                 )
                 new_availability_objects.append(avail_obj)
             except sqlite3.Error as e:
@@ -252,11 +256,19 @@ class AvailabilityRepository:
             except Exception as e:
                 self.rollback()
                 raise InvalidStateError("Error creating new availability entry") from e
+        self.commit()
         return new_availability_objects
 
     # ==========================================
     # Shifts
     # ==========================================
+
+    def list_shifts(self):
+        """Retrieves all shifts."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM Shifts")
+        rows = cursor.fetchall()
+        return [self.row_to_shift(row) for row in rows]
 
     def get_shift(self, shift_name, start_time, end_time):
         """Retrieves a shift by name and times."""

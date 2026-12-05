@@ -19,6 +19,12 @@ class SchedulingRepository:
     def __init__(self, conn):
         self.conn = conn
 
+    def commit(self):
+        self.conn.commit()
+
+    def rollback(self):
+        self.conn.rollback()
+
     # ===============================================
     # STAFFING REQUIREMENTS
     # ===============================================
@@ -189,7 +195,7 @@ class SchedulingRepository:
     # =====================================================
     # SCHEDULES
     # =====================================================
-    def create_schedule(self, week_start, status="Draft"):
+    def create_schedule(self, week_start, status="Draft", commit=True):
         
         cursor = self.conn.cursor()
 
@@ -204,7 +210,8 @@ class SchedulingRepository:
             status
         ))
 
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
         return self.get_schedule_by_id(cursor.lastrowid)
 
@@ -287,7 +294,8 @@ class SchedulingRepository:
         role_name,
         shift_id,
         schedule_date,
-        hours
+        hours,
+        commit=True,
     ):
         cursor = self.conn.cursor()
 
@@ -314,7 +322,8 @@ class SchedulingRepository:
             hours
         ))
 
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
     def get_shift_assignments(self, schedule_id):
         
@@ -390,7 +399,7 @@ class SchedulingRepository:
 
         self.conn.commit()
 
-    def delete_shift_assignments(self, schedule_id, shift_id, schedule_date):
+    def delete_shift_assignments(self, schedule_id, shift_id, schedule_date, commit=True):
         
         cursor = self.conn.cursor()
 
@@ -401,7 +410,8 @@ class SchedulingRepository:
             AND schedule_date = ?
         """, (schedule_id, shift_id, schedule_date,))
 
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
     def delete_shift_assignment_by_id(self, assignment_id):
 

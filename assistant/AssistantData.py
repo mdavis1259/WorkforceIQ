@@ -7,6 +7,12 @@ availability module. Loaders and the availability check are injectable for tests
 from dataclasses import asdict
 
 
+from dataclasses import asdict
+
+
+from dataclasses import asdict
+
+
 class AssistantData:
     def __init__(self, load_employees, load_roles, load_qualifications,
                  load_availability, check_availability, load_shifts=None):
@@ -59,14 +65,21 @@ def build_default_data():
             connection.close()
 
     def load_shifts():
-        return with_service(lambda _, avs: [asdict(shift) for shift in avs.get_shifts()])
+        connection = get_db_connection()
+        try:
+            employee_service = EmployeeService(EmployeeRepository(connection))
+            availability_service = AvailabilityService(
+                AvailabilityRepository(connection), employee_service)
+            return [asdict(shift) for shift in availability_service.list_shifts()]
+        finally:
+            connection.close()
 
     def check_availability(employee_ids, date, shift_id):
         def check(_, service):
             snapshot = service.get_availability_snapshot(date, shift_id)
             return {
                 employee_id for employee_id in employee_ids
-                if service.is_employee_available(employee_id, date, shift_id, snapshot=snapshot)
+                if service.is_available(employee_id, date, shift_id, snapshot=snapshot)
             }
         return with_service(check)
 

@@ -41,7 +41,7 @@
                         type="date"
                         id="weekStart"
                         class="form-control"
-                        value="{{ week_start }}"
+                        value="{{ week_start or '' }}"
                     >
 
                 </div>
@@ -136,9 +136,13 @@
                             <div class="text-success">
                                 Approved ✅
                             </div>
-                        {% else %}
+                        {% elif schedule %}
                             <div class="text-danger">
                                 Draft 🔴
+                            </div>
+                        {% else %}
+                            <div class="text-muted">
+                                Not generated
                             </div>
                         {% endif %}                    
                 </div>
@@ -626,41 +630,43 @@ function loadWeek() {
     window.location = `/schedule?week_start=${weekStart}`;
 };
 
-document.getElementById("generateScheduleBtn")
-        .addEventListener(
-            "click", 
-            async() => {
-                const payload = {
-                    week_start: 
-                        document.getElementById(
-                            "weekStart"
-                        ).value
-                };
+const generateScheduleBtn = document.getElementById("generateScheduleBtn");
+if (generateScheduleBtn) {
+    generateScheduleBtn.addEventListener("click", async () => {
+        const weekStart = document.getElementById("weekStart").value;
+        if (!weekStart) {
+            alert("Select a week start date before generating a schedule.");
+            return;
+        }
 
-                const response = 
-                    await fetch(
-                        "/api/schedules/generate", 
-                        {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "X-CSRF-Token": csrfToken
-                            },
-                            body: JSON.stringify(payload)
-                        }
-                    );
-
-                if (response.ok) {
-                    
-                    window.location.reload();
-                
-                } else {
-                    alert(
-                        "Schedule generation failed."
-                    );
-                }
+        generateScheduleBtn.disabled = true;
+        try {
+            const response = await fetch("{{ url_for('scheduling.generate_week') }}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({ week_start: weekStart })
+            });
+            if (!response.ok) {
+                const contentType = response.headers.get("content-type") || "";
+                const result = contentType.includes("application/json") ? await response.json() : null;
+                throw new Error(result?.error?.message || `Request failed (${response.status}).`);
             }
-        );
+
+            const result = await response.json();
+            if (result.summary.employees_assigned === 0) {
+                alert("No new employees were assigned. Existing assignments are unchanged. Check staffing requirements and employee availability.");
+            }
+            window.location.assign(`{{ url_for('scheduling.schedule_workbench') }}?week_start=${encodeURIComponent(weekStart)}`);
+        } catch (error) {
+            alert(`Schedule generation failed: ${error.message}`);
+        } finally {
+            generateScheduleBtn.disabled = false;
+        }
+    });
+}
 
 document.getElementById("approveScheduleBtn").addEventListener("click", async () => {
 

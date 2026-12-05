@@ -6,9 +6,12 @@ live in AvailabilityService.py, and all SQL lives in
 AvailabilityRepository.py. There is no SQL in this file.
 
 Pages (HTML)
-    GET    /availability                                        Employees see own, managers see selector
+    GET    /availability                                        Employees, Managers may select others' availability
     GET    /availability/<employee_id>                          Employees see own, managers see other employees
-    POST   /availability/<employee_id>                          Employees update own, managers update others
+    POST   /availability/<employee_id>                          Employees create own availability, managers others
+    PUT    /availability/<employee_id>                          Employees update own availability, managers others
+
+
 
 API (JSON, SDS 8.3)
     GET    /api/employees/<employee_id>/availability            Employees get own, managers get others
@@ -46,8 +49,9 @@ from availability.Availability import Availability
 from database.connection import get_db_connection
 from availability.AvailabilityRepository import AvailabilityRepository
 from availability.AvailabilityService import AvailabilityService
+from employee_management.Employee import Employee
 from employee_management.EmployeeRepository import EmployeeRepository
-from employee_management.EmployeeService import Employee, EmployeeService
+from employee_management.EmployeeService import EmployeeService
 from dataclasses import asdict
 
 from shared.exceptions import InvalidStateError, ValidationError, NotFoundError, ConflictError
@@ -212,7 +216,7 @@ def availability_selector():
         is_manager=is_manager,
     )
 
-@availability_bp.route('/availability/<int:employee_id>', methods=["GET", "POST"])
+@availability_bp.route('/availability/<int:employee_id>', methods=["GET", "POST", "PUT"])
 @login_required
 def availability_detail(employee_id):
     """Display and manage availability for a specific employee."""
@@ -228,25 +232,53 @@ def availability_detail(employee_id):
                 return _forbidden()
             
             if not service.user_can_access_employee(current_user, employee):
+                if request.method in ("POST", "PUT"):
+                    return jsonify({
+                        "status": "error",
+                        "message": "You do not have permission to manage this employee's availability.",
+                    }), 403
                 return _forbidden()
 
-            if request.method == "POST":
+            if request.method in ("POST", "PUT"):
                 if not csrf_is_valid():
-                    return _api_error(403, "FORBIDDEN", "CSRF token validation failed")
+                    return jsonify({
+                        "status": "error",
+                        "message": "CSRF token validation failed",
+                    }), 403
                 try:
                     data = _json_body()
-                    if not service.user_can_access_employee(current_user, employee):
-                        return _forbidden()
-                    updated = service.update_availability(data, employee_id)
+                    availability_id = data.get("id")
+                    if request.method == "POST" and availability_id not in (None, "", "null", "None"):
+                        return jsonify({
+                            "status": "error",
+                            "message": "POST requests must not include an availability ID",
+                        }), 400
+                    if request.method == "PUT" and availability_id in (None, "", "null", "None"):
+                        return jsonify({
+                            "status": "error",
+                            "message": "PUT requests require an availability ID",
+                        }), 400
+                    updated = service.update_availability(
+                        data,
+                        employee_id,
+                        create_only=request.method == "POST",
+                    )
                     if not updated:
                         raise NotFoundError("Availability not found")
-                    return jsonify({"status": "success", "id": updated, "message": "Availability updated successfully"}), 200
+                    message = "Availability created successfully" if request.method == "POST" else "Availability updated successfully"
+                    status_code = 201 if request.method == "POST" else 200
+                    return jsonify({"status": "success", "id": updated, "message": message}), status_code
                 except ValidationError as error:
-                    return _api_error(400, "VALIDATION_ERROR", str(error))
+                    return jsonify({"status": "error", "message": str(error)}), 400
+                except ConflictError as error:
+                    return jsonify({"status": "error", "message": str(error)}), 409
                 except NotFoundError as error:
-                    return _api_error(404, "NOT_FOUND", str(error))
+                    return jsonify({"status": "error", "message": str(error)}), 404
                 except Exception as e:
-                    return _api_error(500, "INTERNAL_ERROR", f"An unexpected error occurred: {str(e)}")
+                    return jsonify({
+                        "status": "error",
+                        "message": f"An unexpected error occurred: {str(e)}",
+                    }), 500
 
             try:
                 time_off_objects = service.get_time_off_by_employee(employee_id)
@@ -282,15 +314,18 @@ def availability_detail(employee_id):
                                     ],
                                     employee=employee)
     except (AttributeError, KeyError, TypeError) as e:
-        if request.is_json or request.method == "POST":
-            return _api_error(400, "BAD_REQUEST", str(e))
+        if request.is_json or request.method in ("POST", "PUT"):
+            return jsonify({"status": "error", "message": str(e)}), 400
         return f"An error occurred: {str(e)}", 400
     except Exception as e:
-        if request.is_json or request.method == "POST":
-            return _api_error(500, "INTERNAL_ERROR", f"An unexpected error occurred: {str(e)}")
+        if request.is_json or request.method in ("POST", "PUT"):
+            return jsonify({
+                "status": "error",
+                "message": f"An unexpected error occurred: {str(e)}",
+            }), 500
         return f"An unexpected error occurred: {str(e)}", 500
 
-@availability_bp.route('/time-off-all')
+@availability_bp.route('/time-off-all', methods=["GET"])
 @login_required
 def time_off_all():
     conn = get_db_connection()

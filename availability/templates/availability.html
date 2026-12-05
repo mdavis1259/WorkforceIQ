@@ -435,7 +435,7 @@
                 console.log('DEBUG [PATCH]: result.background_events:', result.background_events);
                 console.log('DEBUG [PATCH]: result.approved_days:', result.approved_days);
                 if (!response.ok || result.status !== 'success') {
-                    throw new Error(result.message || 'Unable to update time-off request.');
+                    throw new Error(result.message || result.error?.message || 'Unable to update time-off request.');
                 }
                 calendar.getEvents().filter(event => event.display === 'background')
                     .forEach(event => event.remove());
@@ -598,7 +598,7 @@
             console.log('DEBUG: result.status:', result.status);
             console.log('DEBUG: result.background_events:', result.background_events);
             if (!response.ok || result.status !== 'success') {
-                throw new Error(result.message || 'Failed to create time-off request.');
+                throw new Error(result.message || result.error?.message || 'Failed to create time-off request.');
             }
             console.log('DEBUG: About to add events to calendar');
             console.log('DEBUG: background_events array length:', result.background_events.length);
@@ -659,14 +659,17 @@
         event.setExtendedProp('availability', selectedAvailability);
 
         try {
+            const availabilityId = event.extendedProps.availabilityId;
+            const isPersisted = availabilityId !== null &&
+                availabilityId !== undefined && availabilityId !== '';
             const response = await fetch('{{ url_for("availability.availability_detail", employee_id=employee.employee_id) }}', {
-                method: 'POST',
+                method: isPersisted ? 'PUT' : 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': csrfToken
                 },
                 body: JSON.stringify({
-                    id: event.id,
+                    id: isPersisted ? availabilityId : null,
                     shift_name: event.title,
                     start: event.start.toISOString(),
                     end: event.end.toISOString(),
@@ -682,6 +685,7 @@
             if (!response.ok || result.status !== 'success') {
                 throw new Error(result.message || result.error?.message || 'Failed to update availability.');
             }
+            event.setExtendedProp('availabilityId', result.id);
             event.setProp('id', String(result.id));
         } catch (error) {
             console.error('Unable to save availability:', error);

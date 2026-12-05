@@ -2,8 +2,11 @@ import sqlite3
 import unittest
 
 from errors import NotFoundError, ValidationError
+from employee_management.Employee import Employee as EmployeeRecord
 from employee_management.EmployeeRepository import EmployeeRepository
 from employee_management.EmployeeService import EmployeeService
+from employee_management.Qualifications import Qualification
+from employee_management.Roles import Role
 
 SCHEMA = """
 CREATE TABLE Roles(
@@ -78,6 +81,28 @@ class EmployeeServiceTests(unittest.TestCase):
     def test_get_missing_raises_not_found(self):
         with self.assertRaises(NotFoundError):
             self.service.get_employee(999)
+
+    def test_repository_records_and_service_reads(self):
+        created = self.service.create_employee(valid(qualification_ids=[1, 2]))
+        repository = self.service.repository
+        for row_factory in (None, sqlite3.Row):
+            with self.subTest(row_factory=row_factory):
+                self.conn.row_factory = row_factory
+                self.assertIsInstance(repository.get_employee(created.employee_id),
+                                      EmployeeRecord)
+                self.assertIsInstance(repository.list_employees()[0], EmployeeRecord)
+                self.assertIsInstance(repository.get_employees_by_role(1)[0],
+                                      EmployeeRecord)
+                self.assertIsInstance(repository.list_roles()[0], Role)
+                self.assertIsInstance(repository.get_role_by_name("Cashier"), Role)
+                self.assertIsInstance(repository.list_qualifications()[0], Qualification)
+                self.assertEqual(self.service.get_employee(created.employee_id), created)
+                self.assertIsInstance(created, EmployeeRecord)
+                self.assertEqual(self.service.list_employees(), [created])
+                self.assertEqual(self.service.get_employees_by_role(1), [created])
+                self.assertEqual(self.service.get_employees_by_role(99), [])
+                self.assertEqual(self.service.get_system_role(created.employee_id), 1)
+                self.assertEqual(self.service.get_role_name_by_role_id(1), "Cashier")
 
     # ----- validation (SDS section 8.7) ---------------------------
     def test_names_required_and_max_50(self):
@@ -236,6 +261,15 @@ class EmployeeServiceTests(unittest.TestCase):
         self.assertEqual(
             [(r["role_name"], r["system_role_id"]) for r in roles],
             [("Cashier", 1), ("Cook", 2)])
+
+    def test_role_and_qualification_lookup_shapes(self):
+        self.assertEqual(self.service.get_role_by_name("Cashier"),
+                         {"role_id": 1, "role_name": "Cashier", "system_role_id": 1})
+        self.assertIsNone(self.service.get_role_by_name("Missing"))
+        self.assertEqual(self.service.list_qualifications(), [
+            {"qualification_id": 1, "qualification_name": "Cash Handling"},
+            {"qualification_id": 2, "qualification_name": "Food Handler"},
+        ])
 
     # ----- output hiding ------------------------------------------
     def test_rate_can_be_hidden_for_employee_role(self):
