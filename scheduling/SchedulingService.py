@@ -64,7 +64,7 @@ class SchedulingService:
 
         return (end - start).total_seconds() / 3600
 
-    def validate_shift_assignment(self, assignment: ShiftAssignment, week_start, workday_id):
+    def validate_shift_assignment(self, assignment: ShiftAssignment, week_start):
         employee = self.employee_service.get_employee(assignment.employee_id)
 
         # Required Role
@@ -115,7 +115,7 @@ class SchedulingService:
         # Overlap
         if self.scheduling_repository.has_overlapping_assignment(
             assignment.employee_id,
-            workday_id,
+            assignment.schedule_date,
             assignment.shift_id
         ):
             raise RuleViolationError(
