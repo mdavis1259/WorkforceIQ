@@ -55,7 +55,7 @@ class AssistantRouteTests(unittest.TestCase):
     def test_associate_gets_403_error_format(self):
         r = self.signed_in(1).post("/api/assistant/query", json={"question": "Who is available?"})
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(r.get_json()["error"]["code"], "PERMISSION_DENIED")
+        self.assertEqual(r.get_json()["error"]["code"], "FORBIDDEN")
 
     def test_short_question_400(self):
         r = self.signed_in(2).post("/api/assistant/query", json={"question": "hi"})

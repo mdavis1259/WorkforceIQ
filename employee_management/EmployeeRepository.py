@@ -181,6 +181,14 @@ class EmployeeRepository:
         row = cursor.fetchone()
         return row[0] if row is not None else None
 
+    def get_role_by_id(self, role_id):
+        cursor = self.conn.execute(
+            "SELECT * FROM Roles WHERE role_id = ?", (role_id,)
+        )
+        cursor.row_factory = sqlite3.Row
+        row = cursor.fetchone()
+        return self.row_to_role(row) if row is not None else None
+
     def get_role_by_name(self, role_name):
         cursor = self.conn.execute(
             "SELECT * FROM Roles WHERE role_name = ?", (role_name,)
