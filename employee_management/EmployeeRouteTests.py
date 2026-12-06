@@ -488,6 +488,26 @@ class ApiWriteTests(RouteTestCase):
 # Pages
 # ======================================================================
 class PageTests(RouteTestCase):
+    def test_directory_shows_employee_id_only_for_managers_and_admins(self):
+        for username in ("manager", "admin", "assoc"):
+            with self.subTest(username=username):
+                self.sign_in(username)
+                page = self.client.get("/employees?search=Bea").data.decode()
+                if username != "assoc":
+                    self.assertRegex(
+                        page, r"<tr>\s*<th>Employee ID</th>\s*<th>First Name</th>"
+                    )
+                    self.assertRegex(
+                        page, r'<tr class="">\s*<td>4</td>\s*<td>\s*Bea'
+                    )
+                else:
+                    self.assertNotIn("<th>Employee ID</th>", page)
+                    self.assertRegex(page, r'<tr class="">\s*<td>\s*Bea')
+                empty = self.client.get("/employees?search=zzz").data.decode()
+                colspan = 7 if username == "assoc" else 9
+                self.assertIn(f'<td colspan="{colspan}">', empty)
+                self.sign_out()
+
     def test_associate_directory_hides_other_wages_and_add_button(self):
         self.sign_in("assoc")
         response = self.client.get("/employees")

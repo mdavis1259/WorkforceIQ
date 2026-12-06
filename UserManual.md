@@ -45,8 +45,9 @@ The modules below are listed in the order in which they should be accessed for p
 - [Availability Management](#availability-management)
 - [Forecasting (*Managers Only*)](#forecasting)
 - [Manage Schedule](#manage-schedule)
-- [AI Assistant (*Managers Only*)](#ai-assistant)
 - [User Management (*Admin Only*)](#user-management)
+
+- [AI Assistant (*Managers Only*)](#ai-assistant)
 - [Reports (*In Progress*)](#reports)
 
 Please read the modules in the following way:
@@ -93,6 +94,7 @@ Managers have the following changes from Associates:
 - Next to the `Search` button is an [Add Employee](#add-employee-or-edit) button. See the section below.
 - You are able to see the wages of yourself and any Associates, but not fellow Managers or Administrators 
 *Administrators are able to see everyone's wage data*
+- There is a new leftmost column labeled **Employee ID**. This is a unique value each employee has, and is used by administrators (*used for User Management*)
 - There is a final column on the right of the table with links labelled [View](#view) and [Edit](#add-employee-or-edit) for every employee in the table.
 - When searching for an inactive employee, the column on the right will have a label of `Inactive` and an additional `Reactivate` link. Clicking this will reactivate the inactive employee.
 
@@ -212,13 +214,13 @@ Clicking `View My Availability` will take you to your [**Availability Calendar**
 Clicking `View Time Off` will take you to all your [**Time-Off Requests**](#time-off-requests). This will be a list of all the Time-Off Requests you've ever made. It shows the status of each, including if its been denied.
 
 ### Availability Calendar
-#### Calendar Controls
+#### **Calendar Controls**
 The Availability Calendar is a typical web-calendar. Along the top you will see controls:
 - In the top right are two buttons labelled `month` and `week`. Clicking them switches from viewing just a week at once to viewing the whole month at once.
 - In the top center is text displaying the date range you're viewing (Ex. Dec 6 - 12 if you're on weekly view). 
 - In the top left, `<` and `>` will move to the previous and next week or month respectively (depending on which view you're in). Next to them is the `today` button which jumps to the current week or month (depending on which view you're in)
 
-#### Availability Events
+#### **Availability Events**
 
 The calendar is populated by all the active shifts for each active workday, or all the possible shifts there will be in a week. Right now they're all gray, or unset. This means **you will be scheduled for these shifts**. It is your responsibility to set which days you are busy.
 
@@ -230,7 +232,7 @@ This will change the Shift to green for Available or red for Busy.
 
 If you have an approved Time-Off Request, the background during the span of that Time-Off will be green, and the shifts themselves will be **red and unclickable**. This represents how you're busy during these shifts, and won't be scheduled. Please navigate to a different week if you need to change your weekly availability for one of these shifts.  
 
-#### New Time-Off Request
+#### **New Time-Off Request**
 
 If you wish to submit a New Time Off Request, click the blue `New Time-Off Requests` button in the bottom right of the page.
 
@@ -333,33 +335,34 @@ You will only see shifts that you have been scheduled for on the Calendar. To se
 
 ## Manager View
 The Manager View has more fields
-#### Week Selection
+#### **Week Selection**
 This is the same as for Associates
-#### Forecast Status
+#### **Forecast Status**
 Once you have selected a week, this will display the **Status** of the forecasts for this week:
 - Approved ✅ - If every day of the week you selected has an approved Forecast
 - Partially Approved⚠️ - If some of the days have approved Forecasts, but others don't
 - Missing❌ - If none of the days have an approved Forecast
 
-It will also display the **Projected Sales** for the entire week, the **Required Labor Hours** for the week, and the total **Labor Budget**
+It will also display the **Projected Sales** for the entire week, the **Required Labor Hours** for the week, and the total **Labor Budget.** See [Forecasting](#forecasting) for more details on what these fields mean.
 
-#### Schedule Summary
+#### **Schedule Summary**
 This gives a Summary of the schedule that will be generated. It contains:
 - **Status**: Can be in the following states:
-   - Not Generated means you haven't clicked the `Generate Draft Schedule` button yet.
-   - Draft 🔴 means you've generated a Draft, but not approved it yet. During this state, you are able to click on the shifts and edit them (see [Weekly Schedule](#weekly-schedule-1) below).
-   - Approved ✅ means you've approved the Draft, and it is now published. Associates scheduled in the Draft Schedule can now see it on their Schedule, and the AI Assistant will refer to it.
+   - **Not Generated** means you haven't clicked the `Generate Draft Schedule` button yet.
+   - **Draft 🔴** means you've generated a Draft, but not approved it yet.
+   - **Approved ✅** means you've approved the Draft, and it is now published.
 - **Unfilled Slots:** The number of employees still needed to fill every shift to achieve the desired Labor Hours. The scheduler should have already assigned every available, qualified employee. A value higher than 0 here may imply the need to hire more employees.
-- **Projected Labor Cost:** The actual total cost of each employee's salary for the week.
+- **Projected Labor Cost:** The total cost of each employee's salary for the week.
 - **Budget:** The **Labor Budget** from the Forecast
 - **Variance:** Projected Labor Cost - Budget = Variance. Positive value means you are spending less than expected,  negative means the opposite.
-#### Buttons
+#### **Generate Draft and Approve Draft**
 Below the Schedule Summary are 2 buttons:
 
 **Generate Draft Schedule:** Sets the Schedule Summary status to Draft 🔴. During this state, you are able to click on the shifts and edit them (see [Weekly Schedule](#weekly-schedule-1) below).
-**Approve Schedule:** Sets the Schedule Summary status to Approved ✅. Associates scheduled in the Draft Schedule can now see it on their Schedule, and the AI Assistant will refer to it.
 
-#### Weekly Schedule
+**Approve Schedule:** Sets the Schedule Summary status to Approved ✅. Associates assigned to the schedule will now see the shifts they're working, and the AI Assistant will refer to it when asked scheduling questions
+
+#### **Weekly Schedule**
 Click the events on the calendar to see details for this Shift such as:
 - **Shift Summary:** The status of the Shift (Draft 🔴 or Approved ✅). This is the same as the Schedule's status
 - **Required:** The number of employees required for this shift
@@ -369,16 +372,23 @@ Click the events on the calendar to see details for this Shift such as:
 Below are the **Assignments** for the shift. The scheduler will automatically assign as many roles as it can. You may manually change any of these by clicking the dropdown menu. It will list the availble employees for that shift, and you can select the one you want. 
 > **Note:** You may receive a warning if you manually assign an Employee and go over their maximum hours per week. You can get rid of the warning by unassigning them from this shift. 
 
-If you have already Approved the schedule, you may no longer 
+If you have already Approved the schedule, you are **no longer able** to edit Assignments.
 
 The final field is **Labor Analysis**. This lists the total labor **Hours** for the shift, the total **Cost** of the labor, and the **Variance** between that cost and the budget.
 
-Finally there is a `Cancel` button that exits the popup without making any of the changes you may have made. Save Changes will instead 
+At the bottom, the `Cancel` button exits the popup without commiting any of the changes you have made.
 
-# AI Assistant
-**This module is only useable by Managers and Administrators**
+`Save Changes` will instead save any changes you made and incorporate them into the schedule once it is approved. This option will be grayed out and unclickable if the Status is Approved ✅
+
+> To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar 
+
 # User Management
 **This Module is only available for Administrators**
+
+The User Management Page displays all the active users 
+
+# AI Assistant
+**This module is only available for Managers and Administrators**
 
 # Reports
 **This Module is `In Progress`**

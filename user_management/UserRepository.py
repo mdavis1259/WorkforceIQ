@@ -203,9 +203,9 @@ class UserRepository:
         # the Service layer.
         return self._build_user(row)    
 
-    def list_users(self):
+    def list_users(self, include_inactive=False):
         """
-        Retrieve all active user accounts.
+        Retrieve active user accounts, or all accounts when requested.
 
         SDS Layer:
             Data Layer
@@ -216,19 +216,11 @@ class UserRepository:
         
         cursor = self.conn.cursor()
 
-        # Retrieve active users only.
-        #
-        # WorkforceIQ uses soft deletes, so inactive
-        # users remain in the database for auditing
-        # and historical record retention.
-        cursor.execute(
-            """
-            SELECT *
-            FROM Users
-            WHERE active = 1
-            ORDER BY username
-            """
-        )
+        query = "SELECT * FROM Users"
+        if not include_inactive:
+            query += " WHERE active = 1"
+        query += " ORDER BY username"
+        cursor.execute(query)
 
         rows = cursor.fetchall()
 
