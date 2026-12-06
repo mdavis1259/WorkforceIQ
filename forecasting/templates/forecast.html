@@ -234,7 +234,6 @@
             name="csrf_token"
             value="{{ csrf_token() }}"
         >
-       
         <div class="setting">
 
             <label for="labor-percent">
@@ -265,7 +264,7 @@
                     Conservative
                 </option>
 
-                <option value="1.0" selected {% if uncertainty == 1.0%}selected{% endif %}>
+                <option value="1.0" {% if uncertainty == 1.0%}selected{% endif %}>
                     Normal
                 </option>
 
@@ -294,12 +293,49 @@
             <input
                 type="hidden"
                 name="week_start"
-                value="{{ selected_week_start }}">
+                value="{{ selected_week_start }}"
+            >
 
         <button type="submit">
            Update Forecast
         </button>
     </form>
+        <div class="setting">
+            <label>
+                Historical Demand Import
+            </label>
+
+            <form
+                method="POST"
+                action="/api/forecasts/submit"
+                enctype="multipart/form-data">
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+
+                <input
+                    type="hidden"
+                    name="{{ selected_week_start }}"
+                >
+
+                <input
+                    type="file"
+                    name="file"
+                    accept=".csv"
+                    required
+                >
+
+                <button type="submit">
+                    Import Historical Data
+                </button>
+            </form>
+            <p class="settings-note">
+                Upload a CSV containing demand_date and sales_amount
+                columns to add historical demand records.
+            </p>
+        </div>
 </div>
 
 <div class="forecast-legend">
@@ -336,7 +372,6 @@
 <div class="forecast-grid">
 
     {% for forecast in forecasts %}
-
     <div class="forecast-card">
 
         <div class="forecast-date">
@@ -395,6 +430,39 @@
                     min="0"
                     max="1000000"
                     step="0.01"
+                >
+
+                <input
+                    type="hidden"
+                    name="projected_sales_high"
+                    value="{{ forecast.projected_sales_high }}"
+                    min="0"
+                    step="0.01"
+                >
+
+                <input
+                    type="hidden"
+                    name="projected_sales_low"
+                    value="{{ forecast.projected_sales_low }}"
+                    min="0"
+                    step="0.01"
+                >
+
+                <input
+                    type="hidden"
+                    name="labor_percent"
+                    value="{{ forecast.labor_percent }}"
+                    min="0"
+                    step="0.5"
+                >
+                
+                <input
+                    type="hidden"
+                    name="uncertainty"
+                    value="{{ forecast.uncertainty }}"
+                    min="0.5"
+                    max="1.5"
+                    step="0.5"
                 >
 
                 <button type="submit">

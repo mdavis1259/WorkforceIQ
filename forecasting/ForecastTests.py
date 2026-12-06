@@ -64,6 +64,8 @@ class MockForecastRepository:
             projected_sales_high,
             required_labor_hours,
             labor_budget,
+            labor_percent,
+            uncertainty,
             status="Draft",
             commit=True,
     ):
@@ -248,6 +250,8 @@ class ForecastServiceTests(unittest.TestCase):
                 projected_sales_high,
                 required_labor_hours,
                 labor_budget,
+                labor_percent,
+                uncertainty,
                 status="Draft",
                 commit=True,
             ):

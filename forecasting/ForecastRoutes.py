@@ -22,7 +22,7 @@ import uuid
 import hmac
 import secrets
 from datetime import (datetime, timedelta)
-from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint)
+from flask import (jsonify, render_template, redirect, request, session, url_for, Blueprint, flash)
 from flask_login import (login_required, current_user)
 from functools import wraps
 from database.connection import get_db_connection
@@ -176,7 +176,6 @@ def forecast():
         labor_percent = session.get("labor_percent")
         uncertainty = session.get("uncertainty")
 
-
         # First visit to page
         if not selected_week_start:
             forecasts = []
@@ -201,7 +200,7 @@ def forecast():
 
         try:
             if len(forecasts) < expected_days:
-                service.generate_forecast(selected_week_start)
+                service.generate_forecast(selected_week_start, labor_percent=labor_percent or 18.0, uncertainty=uncertainty or 1.0)
                 forecasts = service.get_range(selected_week_start, end_date)
         except ValueError as error:
             return str(_forecast_validation_error(error)), 400
@@ -212,10 +211,7 @@ def forecast():
         if conn:
             conn.close()
 
-@forecasting_bp.route(
-    "/forecast/update",
-    methods=["POST"]
-)
+@forecasting_bp.route("/forecast/update", methods=["POST"])
 @login_required
 @manager_required
 def update_forecast():
@@ -243,10 +239,24 @@ def update_forecast():
             }])
             return str(error), 400
 
-        service.update_forecast(
-            forecast_id,
-            projected_sales
-        )
+        try:
+            labor_percent = float(request.form.get("labor_percent") or 18.0)
+        except ValueError:
+            error = ValidationError([{
+                "field": "labor_percent",
+                "issue": "must be a number."
+            }])
+            return str(error), 400
+
+        try:
+            uncertainty = float(request.form["uncertainty"])
+        except ValueError:
+            error = ValidationError([{
+                "field": "uncertainty",
+                "issue": "must be a number."
+            }])
+
+        service.update_forecast(forecast_id, projected_sales, labor_percent, uncertainty)
     
     finally:
         conn.close()
@@ -255,10 +265,7 @@ def update_forecast():
         url_for("forecast.forecast", week_start=request.form["week_start"])
     )
 
-@forecasting_bp.route(
-    "/forecast/recalculate",
-    methods=["POST"]
-)
+@forecasting_bp.route("/forecast/recalculate", methods=["POST"])
 @login_required
 @manager_required
 def recalculate_forecast():
@@ -293,11 +300,12 @@ def recalculate_forecast():
         session["labor_percent"] = labor_percent
         session["uncertainty"] = uncertainty
 
+
     finally:
         if conn:
             conn.close()
 
-    return redirect(url_for("forecast.forecast", week_start=request.form["week_start"]))
+    return redirect(url_for("forecast.forecast", week_start=request.form.get("week_start")))
 
 @forecasting_bp.route(
     "/forecast/approve",
@@ -347,7 +355,47 @@ def approve_forecast():
 @manager_required
 def submit_historical_data():
     """ Allows the user to upload historical data in CSV format (Future Release Feature)"""
-    pass
+    if "file" not in request.files:
+        return api_error(
+            400,
+            "MISSING_FILE",
+            "CSV file is required."
+        )
+
+    file = request.files["file"]
+
+    if file.filename == "":
+        return api_error(
+            400,
+            "MISSING_FILE",
+            "CSV file is required."
+        )
+
+    conn = None
+
+    try:
+        service, conn = _build_forecast_service()
+
+        result = service.import_historical_data(request.files["file"])
+
+        flash(f"{result['status'].upper()}. Historical demand data imported. ({result['rows_inserted']} records)", "success")
+
+        return redirect(
+            url_for(
+                "forecast.forecast", 
+                week_start=request.form.get("week_start")
+            )
+        )
+    except ValidationError as error:
+        return api_error(
+            400,
+            "VALIDATION_ERROR",
+            str(error),
+            error.details
+        )
+    finally:
+        if conn:
+            conn.close()
 
 @forecasting_bp.route(
     "/api/forecasts/generate", methods=["POST"]

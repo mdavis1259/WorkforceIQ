@@ -1,4 +1,6 @@
 import numpy as np
+import csv
+import io
 from sklearn.linear_model import LinearRegression
 from datetime import date, datetime, timedelta
 from forecasting.Forecast import Forecast
@@ -34,7 +36,7 @@ class ForecastService:
             self.repository.rollback()
             raise
 
-    def _generate_forecast(self, start_date=None, horizon_days=14, sales_per_labor_hour_goal=55.0, labor_percent=18.0, uncertainty=1.0):
+    def _generate_forecast(self, start_date, horizon_days, sales_per_labor_hour_goal, labor_percent, uncertainty):
         """
         Generate a staffing forecast
         using historical demand data.
@@ -111,6 +113,8 @@ class ForecastService:
                 ),
                 required_labor_hours,
                 labor_budget,
+                labor_percent,
+                uncertainty,
                 "Draft",
                 commit=False,
             )
@@ -149,6 +153,8 @@ class ForecastService:
                 "projected_sales": 0,
                 "required_labor_hours": 0,
                 "labor_budget": 0,
+                "labor_percent": 18,
+                "uncertainty": 1.0,
                 "status": "missing"
             }      
 
@@ -168,11 +174,18 @@ class ForecastService:
             "status": status
         }
 
-    def update_forecast(self, forecast_id, projected_sales, labor_percent=18.0):
+    def update_forecast(self, forecast_id, projected_sales, labor_percent=18.0, uncertainty=1.0):
 
         labor_budget = round(projected_sales * (labor_percent / 100), 2)
 
-        self.repository.update_forecast(forecast_id, projected_sales, labor_budget)
+        history = self.repository.get_demand_history()
+        sales = [row["sales_amount"] for row in history]
+        standard_deviation = np.std(sales)
+        
+        projected_sales_high = round(projected_sales + (standard_deviation * uncertainty), 2)
+        projected_sales_low = round(projected_sales - (standard_deviation * uncertainty), 2)
+
+        self.repository.update_forecast(forecast_id, projected_sales, labor_budget, projected_sales_low, projected_sales_high)
 
     def approve_forecast(self, forecast_id):
 
@@ -189,6 +202,7 @@ class ForecastService:
     def update_draft_forecasts(self, labor_percent, uncertainty):
 
         self.repository.delete_draft_forecasts()
+        self.repository.recalculate_draft_forecasts(labor_percent, uncertainty)
 
     def recalculate_draft_forecasts(self, labor_percent, uncertainty):
         try:
@@ -196,10 +210,7 @@ class ForecastService:
         except Exception:
             self.repository.rollback()
             raise
-        return self.generate_draft_forecast(
-            labor_percent=labor_percent,
-            uncertainty=uncertainty,
-        )
+        return self.generate_draft_forecast(labor_percent=labor_percent, uncertainty=uncertainty)
 
     def calculate_required_labor_hours(self, projected_sales, sales_per_labor_hour_goal):
         if sales_per_labor_hour_goal <= 0:
@@ -208,4 +219,91 @@ class ForecastService:
         return round(projected_sales / sales_per_labor_hour_goal, 2)
 
     def get_model_quality(self):
-        pass
+        history = self.repository.get_demand_history()
+
+        return {
+            "history_points": len(history),
+            "minimum_required": 56,
+            "model_type": "LinearRegression",
+            "sufficient_history": len(history) >= 56
+        }
+
+    def import_historical_data(self, uploaded_file):
+
+        reader = csv.DictReader(io.StringIO(uploaded_file.read().decode("utf-8")))
+
+        required_headers = {
+            "demand_date",
+            "sales_amount"
+        }
+
+        if not required_headers.issubset(reader.fieldnames or []):
+            raise ValidationError([{
+                "field": "file",
+                "issue": "CSV must contain demand_date and sales_amount columns."
+            }])
+
+        inserted = 0
+
+        try:
+
+            for row in reader:
+
+                demand_date = row.get("demand_date")
+
+                if not demand_date:
+                    raise ValidationError([{
+                        "field": "demand_date",
+                        "issue": "Demand date is required."
+                    }])
+
+                try:
+                    datetime.fromisoformat(demand_date)
+                except ValueError:
+                    raise ValidationError([{
+                        "field": "demand_date",
+                        "issue": "Must be a valid ISO date."
+                    }])
+
+                sales_amount = row.get("sales_amount")
+
+                if not sales_amount:
+                    raise ValidationError([{
+                        "field": "sales_amount",
+                        "issue": "Sales amount is required."
+                    }])
+
+                try:
+                    sales_amount = float(sales_amount)
+                except ValueError:
+                    raise ValidationError([{
+                        "field": "sales_amount",
+                        "issue": "Must be numeric."
+                    }])
+
+                if sales_amount < 0:
+                    raise ValidationError([{
+                        "field": "sales_amount",
+                        "issue": "Must be greater than or equal to 0."
+                    }])
+                
+                self.repository.add_demand_history(demand_date, sales_amount, commit=False)
+
+                inserted += 1
+
+                if inserted == 0:
+                    raise ValidationError([{
+                        "field": "file",
+                        "issue": "CSV contains no data rows."
+                    }])
+
+            self.repository.commit()
+
+            return {
+                "status": "success",
+                "rows_inserted": inserted
+            }
+
+        except Exception:
+            self.repository.rollback()
+            raise

@@ -74,6 +74,8 @@ class ForecastRepository:
         projected_sales_high,
         required_labor_hours,
         labor_budget,
+        labor_percent,
+        uncertainty,
         status="Draft",
         commit=True,
     ):
@@ -92,9 +94,11 @@ class ForecastRepository:
                 projected_sales_high,
                 required_labor_hours,
                 labor_budget,
+                labor_percent,
+                uncertainty,
                 status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             forecast_date,
             projected_sales,
@@ -102,6 +106,8 @@ class ForecastRepository:
             projected_sales_high,
             required_labor_hours,
             labor_budget,
+            labor_percent,
+            uncertainty,
             status
         ))
 
@@ -174,16 +180,18 @@ class ForecastRepository:
 
         return cursor.lastrowid
 
-    def update_forecast(self, forecast_id, projected_sales, labor_budget):
+    def update_forecast(self, forecast_id, projected_sales, labor_budget, projected_sales_low, projected_sales_high):
 
         cursor = self.conn.cursor()
 
         cursor.execute("""
             UPDATE Forecasts
             SET projected_sales = ?,
+                projected_sales_low = ?,
+                projected_sales_high = ?,
                 labor_budget = ?
             WHERE forecast_id = ?
-        """, (projected_sales, labor_budget, forecast_id))
+        """, (projected_sales, projected_sales_low, projected_sales_high, labor_budget, forecast_id))
 
         self.conn.commit()
 
@@ -202,5 +210,25 @@ class ForecastRepository:
         )
 
         self.conn.commit()
+
+        return cursor.lastrowid
+
+    def add_demand_history(self, demand_date, sales_amount, commit=True):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+            INSERT INTO DemandHistory
+            (
+                demand_date,
+                sales_amount
+            )
+            VALUES (?, ?)
+        """, (
+            demand_date, sales_amount
+        ))
+
+        if commit:
+            self.conn.commit()
 
         return cursor.lastrowid
