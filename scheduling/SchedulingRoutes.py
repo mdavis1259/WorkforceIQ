@@ -297,9 +297,21 @@ def schedule_workbench():
             if schedule:
 
                 assignments = service.get_shift_assignments(schedule["schedule_id"])
-                open_slots = service.get_open_slots_for_week(week_start, assignments)
-                projected_labor_cost = service.get_projected_labor_cost(assignments)
-        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, open_slots=open_slots, projected_labor_cost=projected_labor_cost, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today, can_manage_schedule=(current_user.system_role_id >= 2))
+                
+                schedule_summary = service.get_schedule_summary(schedule["schedule_id"])
+
+            else:
+
+                schedule_summary = {
+                    "status": "Missing",
+                    "unfilled_slots": 0,
+                    "projected_labor_cost": 0,
+                    "labor_budget": 0,
+                    "variance": 0,
+                    "within_budget": True
+                }
+
+        return render_template("schedule_ui.html", schedule=schedule, schedule_summary=schedule_summary, assignments=assignments, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today, can_manage_schedule=(current_user.system_role_id >= 2))
     
     finally:
         if conn:

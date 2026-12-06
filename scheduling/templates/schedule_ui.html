@@ -148,40 +148,30 @@
                 </div>
 
                 <div class="col-md-2">
-                    <div class="col">
-                        <h6>Open Slots</h6>
-                        <div id="openSlots"{% if open_slots is not none and open_slots > 0 %} class="text-warning"{% endif %}>
-                            {{ open_slots if open_slots is not none else "—" }}
-                        </div>
+                    <h6>Unfilled Slots</h6>
+                    <div class="fs-5 text-warning">
+                        {{ schedule_summary["unfilled_slots"] }}
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Projected Labor Cost</h6>
-                    <div class="fs-5"> 
-                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
-                            ${{  "{:,.2f}".format(projected_labor_cost) }}
-                        {% else %}
-                            —
-                        {% endif %}
+                    <div class="fs-5">
+                        ${{ "{:,.2f}".format(schedule_summary["projected_labor_cost"]) }}
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Budget</h6>
                     <div class="fs-5">
-                        ${{ "{:,.2f}".format(forecast_summary.labor_budget) }}
+                        ${{ "{:,.2f}".format(schedule_summary["labor_budget"]) }}
                     </div>
                 </div>
 
                 <div class="col-md-2">
                     <h6>Variance</h6>
                     <div class="fs-5 text-success">
-                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
-                            ${{  "{:,.2f}".format(projected_labor_cost - forecast_summary.labor_budget) }}
-                        {% else %}
-                            —
-                        {% endif %}
+                        ${{ "{:,.2f}".format(schedule_summary["variance"]) }}
                     </div>
                 </div>
 

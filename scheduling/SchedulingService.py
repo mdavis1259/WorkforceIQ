@@ -657,6 +657,57 @@ class SchedulingService:
 
         return schedule, summary
 
+    def get_schedule_summary(self, schedule_id):
+
+        schedule = self.scheduling_repository.get_schedule_by_id(schedule_id)
+        status = schedule.status
+        week_start = schedule.week_start
+        week_end = (datetime.fromisoformat(schedule.week_start).date() + timedelta(days=6)).isoformat()
+        forecast_summary = self.forecasting_service.get_forecast_summary(week_start, week_end)
+
+        assignments = self.scheduling_repository.get_shift_assignments(schedule_id)
+
+        unfilled_slots = 0
+
+        requirements = self.scheduling_repository.get_staffing_requirements()
+
+        for requirement in requirements:
+
+            schedule_date = self.get_schedule_date(week_start, requirement.workday_id)
+
+            assignments_for_requirement = [
+                a for a in assignments
+                if a.schedule_date == schedule_date
+                and a.shift_id == requirement.shift_id
+                and a.role_id == requirement.role_id
+            ]
+
+            assigned_count = len(assignments_for_requirement)
+
+            if assigned_count < requirement.required_count:
+                unfilled_slots += (requirement.required_count - assigned_count)
+
+        labor_budget = forecast_summary["labor_budget"]
+        projected_labor_cost = 0
+
+        for assignment in assignments:
+
+            employee = self.employee_service.get_employee(assignment.employee_id)
+            projected_labor_cost += (employee.hourly_rate * assignment.hours)      
+
+        variance = round(labor_budget - projected_labor_cost, 2)
+        within_budget = variance >= 0
+        
+
+        return {
+            "status": status,
+            "unfilled_slots": unfilled_slots,
+            "projected_labor_cost": round(projected_labor_cost, 2),
+            "labor_budget": labor_budget,
+            "variance": variance,
+            "within_budget": within_budget
+        }
+
     def approve_week(self, week_start):
 
         self.validate_forecast_exists(week_start)
