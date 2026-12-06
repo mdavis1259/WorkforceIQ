@@ -784,3 +784,18 @@ class SchedulingService:
             "requirements": display_requirements
             
         }
+
+    def is_over_budget(self, week_start):
+
+        schedule = self.get_week(week_start)
+
+        if schedule is None:
+            raise ValidationError("Schedule not found.")
+
+        summary = self.get_schedule_summary(schedule.schedule_id)
+
+        return (
+            summary["projected_labor_cost"]
+            > summary["labor_budget"]
+        )
+    

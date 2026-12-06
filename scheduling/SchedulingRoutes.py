@@ -465,6 +465,21 @@ def approve_week():
     try:
         payload = request.get_json()
         week_start = payload["week_start"]
+
+        accept_over_budget = payload.get(
+            "accept_over_budget",
+            False
+        )
+
+        summary = service.get_schedule_summary(service.get_week(week_start).schedule_id)  
+
+        if (summary["variance"] < 0 and not accept_over_budget):
+            return api_error(
+                409,
+                "BUDGET_WARNING",
+                "Schedule exceeds labor budget."
+            )
+
         result = service.approve_week(week_start)
 
         return jsonify(asdict(result))
