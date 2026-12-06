@@ -391,8 +391,54 @@ Above the table are 2 toggles:
 > **Note:** To create an account, you will usually need to make a new Employee first. Go to [Employee Management](#manager-view---employee-management) to do so, and note the **Employee ID** of the new employee
 - A toggle box for **Show Inactive Users**. Toggling this will show all currently inactive users in the table below. Select the `Reactivate` button in the rightmost column of one of these rows to reactivate the corresponding user. This is the **only way to reactivate** a deactivated user
 
+> To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar 
+
 # AI Assistant
 **This module is only available for Managers and Administrators**
+
+The AI Assistant is an AI that is designed to help you easily access information from the other modules without needing to navigate them. It is available to Managers and Administrators and is read-only: it never changes data.
+
+To use the AI, simply type your question into the **Ask a question** field. Click the text field (it has "Who is available to cover the Friday evening shift?" grayed out, this is an example question) and enter your question. Then hit `Submit`. 
+
+You may have to wait up to 10 seconds for an answer, please be patient.
+
+If you ask a question the model can't answer, you will recieve the following response:
+> I can answer three kinds of questions: who is available for a shift, who is qualified for a shift, and whether a schedule stays within budget.
+
+If you ask a question the model is able to answer, just with more information, you wil be prompted for that information. For example, asking "Who is available?" will lead to:
+> Which shift do you mean (for example morning, afternoon or evening)?
+
+For more general tips in using the AI, please read the section below.
+
+### Questions the assistant can answer
+
+| Question type | Example | What you get |
+|---|---|---|
+| Who is available for a shift | "Who is available to cover the Friday evening shift?" | Employees marked available for that shift, with their role |
+| Who is qualified | "Who is qualified as an associate?" or "Who is qualified to give First Aid?" | Employees with that role or qualification |
+| Is a week within budget | "Is next week within budget?" or "Is the schedule for 2026-11-30 within budget?" | Projected labor cost for the week (hours × hourly rate from the saved schedule) compared with the forecast labor budget, with a within-budget or over-budget verdict |
+
+Tips for good questions:
+
+- Name the day for availability questions and qualification questions that name
+  a shift: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
+- Name the shift: the morning, afternoon, or evening shift.
+- Name a role or qualification, such as Associate or First Aid / CPR.
+- Questions must be 3 to 500 characters.
+- For budget questions, say the week: `this week`, `next week`, `last week`, or a date for the start of the week in ISO format: ex. `2026-11-30`.
+- A budget answer needs an **approved forecast** and a **generated schedule** for that week. If either is missing, the assistant says which one to create first.
+- If the forecast has not been approved yet, the answer says so.
+
+If the question is missing a detail, the assistant asks for it (for example, "Which day do you mean?"). If it is not one of the supported types of questions, it lists the supported types.
+
+### Not available from the AI
+
+- Questions about wages or hourly rates. Wages are never sent to the AI model or shown in its answers.
+- Changing schedules or employee records.
+
+### How it works
+
+Llama 3.2 (through Ollama) only works out what the manager is asking. The answer itself always comes from the database and is re-checked against availability and qualification rules. If Ollama is not running or returns unusable output, a keyword parser answers the question and the page shows a notice that the AI model was not available.
 
 # Reports
 **This Module is `In Progress`**

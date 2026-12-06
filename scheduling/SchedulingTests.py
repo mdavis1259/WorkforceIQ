@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 from availability.AvailabilityService import AvailabilityService
 from availability.AvailabilityRepository import AvailabilityRepository
+from assistant.BudgetReader import build_default_budget
+from assistant.RuleValidator import RuleValidator
 from werkzeug.security import generate_password_hash
 
 from app import app
@@ -272,6 +274,56 @@ class SchedulingTests(unittest.TestCase):
             self.assertTrue(service.availability_service.is_available(101, "2026-11-09", 1))
         finally:
             conn.close()
+
+    def test_assistant_budget_uses_saved_schedule_and_workbench_totals(self):
+        reader = build_default_budget()
+        self.assertIsNone(reader.weekly_budget("2026-11-09"))
+        self.assertEqual(self.read_rows("SELECT COUNT(*) FROM Schedules"), [(0,)])
+
+        conn = sqlite3.connect(self.database_path)
+        try:
+            conn.executescript("""
+                CREATE TABLE Forecasts (
+                    forecast_id INTEGER PRIMARY KEY,
+                    forecast_date TEXT NOT NULL,
+                    projected_sales REAL NOT NULL,
+                    projected_sales_low REAL NOT NULL,
+                    projected_sales_high REAL NOT NULL,
+                    required_labor_hours REAL NOT NULL,
+                    labor_budget REAL NOT NULL,
+                    labor_percent REAL NOT NULL,
+                    uncertainty REAL NOT NULL,
+                    status TEXT NOT NULL
+                );
+                INSERT INTO Forecasts VALUES
+                    (1, '2026-11-09', 1000, 900, 1100, 20, 160.4, 18, 1, 'Approved'),
+                    (2, '2026-11-10', 1000, 900, 1100, 20, 50.2, 18, 1, 'Draft');
+                INSERT INTO Schedules VALUES (1, '2026-11-09', 'Draft');
+                INSERT INTO ShiftAssignments VALUES
+                    (1, 1, 101, 'April Example', 1, 'Associate', 1, '2026-11-09', 8),
+                    (2, 1, 101, 'April Example', 1, 'Associate', 1, '2026-11-10', 3);
+            """)
+            conn.commit()
+        finally:
+            conn.close()
+
+        service, conn = _build_scheduling_service()
+        try:
+            assignments = service.get_shift_assignments(1)
+            workbench_cost = service.get_projected_labor_cost(assignments)
+            workbench_budget = service.forecasting_service.get_forecast_summary(
+                "2026-11-09", "2026-11-15")["labor_budget"]
+        finally:
+            conn.close()
+        result = reader.weekly_budget("2026-11-11")
+        self.assertEqual(result["projected_labor_cost"], workbench_cost)
+        self.assertEqual(result["labor_budget"], workbench_budget)
+        self.assertEqual(result["projected_labor_cost"], 220)
+        self.assertEqual(result["labor_budget"], 211)
+        self.assertFalse(result["within_budget"])
+        self.assertTrue(result["draft_forecast"])
+        self.assertTrue(RuleValidator(None).validate_budget(result)["passed"])
+        self.assertEqual(self.read_rows("SELECT COUNT(*) FROM Schedules"), [(1,)])
 
     def get_service(self):
 

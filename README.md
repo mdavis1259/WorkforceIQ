@@ -153,35 +153,7 @@ Once the draft week has been reviewed and you are sure you no longer want to mak
 
 Open **AI Assistant** in the navigation bar. It is available to Managers and Administrators and is read-only: it never changes data.
 
-### Questions the assistant can answer
-
-| Question type | Example | What you get |
-|---|---|---|
-| Who is available for a shift | "Who is available to cover the Friday evening shift?" | Employees marked available for that shift, with their role |
-| Who is qualified | "Who is qualified as an associate?" or "Who is qualified to give First Aid?" | Employees with that role or qualification |
-| Is a week within budget | "Is next week within budget?" or "Is the schedule for 2026-11-30 within budget?" | Projected labor cost for the week (hours × hourly rate from the saved schedule) compared with the forecast labor budget, with a within-budget or over-budget verdict |
-
-Tips for good questions:
-
-- Name the day for availability questions and qualification questions that name
-  a shift: a weekday (Friday), `today`, `tomorrow`, or a date like `2026-11-20`.
-- Name the shift: the morning, afternoon, or evening shift.
-- Name a role or qualification, such as Associate or First Aid / CPR.
-- Questions must be 3 to 500 characters.
-- For budget questions, say the week: `this week`, `next week`, `last week`, or a date for the start of the week in ISO format: ex. `2026-11-30`.
-- A budget answer needs an **approved forecast** and a **generated schedule** for that week. If either is missing, the assistant says which one to create first.
-- If the forecast has not been approved yet, the answer says so.
-
-If the question is missing a detail, the assistant asks for it (for example, "Which day do you mean?"). If it is not one of the supported types of questions, it lists the supported types.
-
-### Not available from the AI
-
-- Questions about wages or hourly rates. Wages are never sent to the AI model or shown in its answers.
-- Changing schedules or employee records.
-
-### How it works
-
-Llama 3.2 (through Ollama) only works out what the manager is asking. The answer itself always comes from the database and is re-checked against availability and qualification rules. If Ollama is not running or returns unusable output, a keyword parser answers the question and the page shows a notice that the AI model was not available.
+Please read the [AI Assistant](./UserManual.md#ai-assistant) section of the User's Manual for tips in using the AI Assistant
 
 ---
 
