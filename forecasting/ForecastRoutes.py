@@ -240,7 +240,7 @@ def update_forecast():
             return str(error), 400
 
         try:
-            labor_percent = float(request.form["labor_percent"])
+            labor_percent = float(request.form.get("labor_percent") or 18.0)
         except ValueError:
             error = ValidationError([{
                 "field": "labor_percent",
