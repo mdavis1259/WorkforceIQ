@@ -378,7 +378,7 @@ def submit_historical_data():
 
         result = service.import_historical_data(request.files["file"])
 
-        flash("Historical demand data imported successfully.", "success")
+        flash(f"{result['status'].upper()}. Historical demand data imported. ({result['rows_inserted']} records)", "success")
 
         return redirect(
             url_for(
