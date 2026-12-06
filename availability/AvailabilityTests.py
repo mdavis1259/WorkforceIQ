@@ -1333,6 +1333,37 @@ class AvailabilityTests(unittest.TestCase):
             [(1,)],
         )
 
+    def test_list_available_includes_unset_and_missing_rows_and_respects_time_off(self):
+        service, conn = self.get_service()
+        conn.executemany(
+            "INSERT INTO EmployeeAvailability(employee_id, shift_id, workday_id, availability) "
+            "VALUES (?, 1, 2, ?)",
+            [(202, 1), (204, 0)],
+        )
+        conn.commit()
+        tuesday = date(2026, 11, 24)
+
+        self.assertEqual(
+            {employee["employee_id"] for employee in service.list_available(tuesday, 1)},
+            {101, 202, 203},
+        )
+
+        conn.executemany(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, '2026-11-24', '2026-11-24', ?)",
+            [(101, "Approved"), (203, "Approved"), (202, "Pending")],
+        )
+        conn.commit()
+        self.assertEqual(
+            service.list_available(tuesday, 1),
+            [{"employee_id": 202, "name": "Bob Example", "role": 2}],
+        )
+        conn.execute(
+            "UPDATE TimeOffRequests SET status = 'Approved' WHERE employee_id = 202"
+        )
+        conn.commit()
+        self.assertEqual(service.list_available(tuesday, 1), [])
+
     def test_is_available_uses_workday_shift_and_availability(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"

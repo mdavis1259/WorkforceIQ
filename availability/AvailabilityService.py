@@ -442,29 +442,18 @@ class AvailabilityService:
         return formatted_data, background_data, self._build_approved_days(time_off_data)
 
     def list_available(self, date, shift_id):
-        """Get list of employees available for a specific date and shift."""
-        workday_id = date.isoweekday()
-        try:
-            all_availabilities = self.availability_repository.get_availability_data()
-        except sqlite3.Error as e:
-            self._convert_db_error(e, "retrieving availability data for shift")
-        
-        available = [
-            avail for avail in all_availabilities
-            if avail.workday_id == workday_id and avail.shift_id == shift_id and avail.availability == 1
+        """List active employees available for a specific date and shift."""
+        date_string = date.isoformat()
+        snapshot = self.get_availability_snapshot(date_string, shift_id)
+        return [
+            {
+                "employee_id": employee.employee_id,
+                "name": f"{employee.first_name} {employee.last_name}",
+                "role": employee.role_id,
+            }
+            for employee in self.employee_service.list_employees()
+            if self.is_available(employee.employee_id, date_string, shift_id, snapshot=snapshot)
         ]
-        
-        result = []
-        for avail in available:
-            employee = self.employee_service.get_employee(avail.employee_id)
-            if employee:
-                result.append({
-                    "employee_id": avail.employee_id,
-                    "name": f"{employee.first_name} {employee.last_name}",
-                    "role": employee.role_id
-                })
-        
-        return result
 
     def decide_time_off(self, request_id, status):
         """Update time-off request status (Approved, Denied, Cancelled)."""
