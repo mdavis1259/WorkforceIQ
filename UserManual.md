@@ -352,7 +352,7 @@ This gives a Summary of the schedule that will be generated. It contains:
 - **Unfilled Slots:** The number of employees still needed to fill every shift to achieve the desired Labor Hours. The scheduler should have already assigned every available, qualified employee. A value higher than 0 here may imply the need to hire more employees.
 - **Projected Labor Cost:** The actual total cost of each employee's salary for the week.
 - **Budget:** The **Labor Budget** from the Forecast
-- **Variance:** Projected Labor Cost  minus Budget. Positive value means you are spending less than expected,  negative means the opposite.
+- **Variance:** Projected Labor Cost - Budget = Variance. Positive value means you are spending less than expected,  negative means the opposite.
 #### Buttons
 Below the Schedule Summary are 2 buttons:
 
@@ -361,7 +361,19 @@ Below the Schedule Summary are 2 buttons:
 
 #### Weekly Schedule
 Click the events on the calendar to see details for this Shift such as:
-- **Shift Summary:** The status of the Shift (Draft or Approved)
+- **Shift Summary:** The status of the Shift (Draft 🔴 or Approved ✅). This is the same as the Schedule's status
+- **Required:** The number of employees required for this shift
+- **Assigned:** The number of employees assigned to the shift, see Assignments below
+- **Open Slots:** The number of unassigned slots in this shift. Required - Assigned = Open Slots
+
+Below are the **Assignments** for the shift. The scheduler will automatically assign as many roles as it can. You may manually change any of these by clicking the dropdown menu. It will list the availble employees for that shift, and you can select the one you want. 
+> **Note:** You may receive a warning if you manually assign an Employee and go over their maximum hours per week. You can get rid of the warning by unassigning them from this shift. 
+
+If you have already Approved the schedule, you may no longer 
+
+The final field is **Labor Analysis**. This lists the total labor **Hours** for the shift, the total **Cost** of the labor, and the **Variance** between that cost and the budget.
+
+Finally there is a `Cancel` button that exits the popup without making any of the changes you may have made. Save Changes will instead 
 
 # AI Assistant
 **This module is only useable by Managers and Administrators**

@@ -24,7 +24,7 @@ from scheduling.SchedulingService import (
 )
 from scheduling.SchedulingRoutes import _build_scheduling_service
 
-from shared.exceptions import ValidationError
+from shared.exceptions import RuleViolationError, ValidationError
 
 class SchedulingTests(unittest.TestCase):
 
@@ -801,6 +801,76 @@ class SchedulingTests(unittest.TestCase):
             conn.close()
         self.assertEqual([assignment.hours for assignment in assignments], [3.25])
 
+    def test_save_shift_assignments_rejects_weekly_hours_limit(self):
+        service, conn = self.get_service()
+        try:
+            conn.execute(
+                "UPDATE Employees SET max_hours_per_week = 9 WHERE employee_id = 101"
+            )
+            conn.commit()
+            schedule = service.create_schedule("2026-11-09")
+            service.create_shift_assignment(
+                schedule.schedule_id,
+                101,
+                1,
+                1,
+                "2026-11-10",
+                8,
+            )
+
+            with self.assertRaises(RuleViolationError) as error:
+                service.save_shift_assignments(
+                    1,
+                    {
+                        "schedule_id": schedule.schedule_id,
+                        "schedule_date": "2026-11-09",
+                        "assignments": [{"employee_id": 101, "role_id": 1}],
+                    },
+                )
+
+            assignments = service.get_shift_assignments(schedule.schedule_id)
+        finally:
+            conn.close()
+
+        self.assertEqual(error.exception.details[0]["rule"], "WEEKLY_HOUR_LIMIT")
+        self.assertEqual(error.exception.details[0]["employee_name"], "April Example")
+        self.assertEqual(
+            [(assignment.schedule_date, assignment.hours) for assignment in assignments],
+            [("2026-11-10", 8)],
+        )
+
+    def test_create_shift_assignment_rejects_weekly_hours_limit(self):
+        service, conn = self.get_service()
+        try:
+            conn.execute(
+                "UPDATE Employees SET max_hours_per_week = 9 WHERE employee_id = 101"
+            )
+            conn.commit()
+            schedule = service.create_schedule("2026-11-09")
+            service.create_shift_assignment(
+                schedule.schedule_id,
+                101,
+                1,
+                1,
+                "2026-11-10",
+                8,
+            )
+
+            with self.assertRaises(RuleViolationError) as error:
+                service.create_shift_assignment(
+                    schedule.schedule_id,
+                    101,
+                    1,
+                    1,
+                    "2026-11-11",
+                    2,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(error.exception.details[0]["rule"], "WEEKLY_HOUR_LIMIT")
+        self.assertEqual(error.exception.details[0]["employee_name"], "April Example")
+
     def test_generate_week_uses_shift_duration_for_hours_limits_and_cost(self):
         service, conn = self.get_service()
         try:
@@ -1092,12 +1162,40 @@ class SchedulingTests(unittest.TestCase):
                 8
             )
 
+            service.create_shift_assignment(
+                schedule.schedule_id,
+                101,
+                1,
+                1,
+                "2026-11-15",
+                4,
+            )
+            conn.execute(
+                """
+                INSERT INTO ShiftAssignments(
+                    schedule_id, employee_id, employee_name, role_id,
+                    role_name, shift_id, schedule_date, hours
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    schedule.schedule_id,
+                    101,
+                    "April Example",
+                    1,
+                    "Associate",
+                    1,
+                    "2026-11-16",
+                    40,
+                ),
+            )
+
             hours = service.scheduling_repository.get_employee_hours_for_week(101, "2026-11-09")
         
         finally:
             conn.close()
 
-        self.assertEqual(hours, 16)        
+        self.assertEqual(hours, 20)
 
     def test_generate_week_prevents_overlapping_assignments(self):
 

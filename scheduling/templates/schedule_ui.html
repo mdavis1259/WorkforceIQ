@@ -614,26 +614,45 @@ document.getElementById("saveAssignmentBtn").addEventListener("click", async () 
 
     console.log(JSON.stringify(payload, null, 2));
 
-    const response = await fetch(`/api/schedules/shifts/${currentShiftData.shift_id}/assignments`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-Token": csrfToken
-            },
-            body: JSON.stringify(payload)
-        }
-    );
+    try {
+        const response = await fetch(`/api/schedules/shifts/${currentShiftData.shift_id}/assignments`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify(payload)
+            }
+        );
 
-    if (response.ok) {
-        alert("Assignments saved.")
+        const contentType = response.headers.get("content-type") || "";
+        const result = contentType.includes("application/json") ? await response.json() : null;
+
+        if (!response.ok) {
+            const details = result?.error?.details || [];
+            const weeklyLimit = details.find(
+                detail => detail.rule === "WEEKLY_HOUR_LIMIT"
+            );
+            const issues = details
+                .map(detail => {
+                    if (detail.rule === "WEEKLY_HOUR_LIMIT" && detail.employee_name) {
+                        return `Warning: ${detail.employee_name} is over their max hours per week`;
+                    }
+                    return detail.issue;
+                })
+                .filter(Boolean);
+            const reason = issues?.length
+                ? issues.join("\n")
+                : result?.error?.message || `Request failed (${response.status}).`;
+            alert(weeklyLimit ? reason : `Failed to save assignments: ${reason}`);
+            return;
+        }
 
         const modal = bootstrap.Modal.getInstance(document.getElementById("shiftModal"));
         modal.hide();
-        
-
-    } else {
-        alert("Failed to save assignments.")
+    } catch (error) {
+        alert(`Failed to save assignments: ${error.message}`);
     }
 });
 

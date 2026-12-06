@@ -106,26 +106,11 @@ class SchedulingService:
                 ]
             )
 
-        # Weekly Hours
-        current_hours = self.scheduling_repository.get_employee_hours_for_week(
-            assignment.employee_id,
-            week_start
+        self._validate_weekly_hour_limit(
+            employee,
+            assignment.hours,
+            week_start,
         )
-
-        if current_hours + assignment.hours > employee.max_hours_per_week:
-                raise RuleViolationError(
-                    "Assignment breaks one or more scheduling rules.",
-                    [
-                        {
-                            "rule": "WEEKLY_HOUR_LIMIT",
-                            "employee_id": employee.employee_id,
-                            "issue": (
-                                f"Would total {current_hours + assignment.hours} "
-                                f"hours; limit is {employee.max_hours_per_week}"
-                            )
-                        }
-                    ]
-                )
         
         # Overlap
         if self.scheduling_repository.has_overlapping_assignment(
@@ -152,6 +137,30 @@ class SchedulingService:
 
         return True
 
+    def _validate_weekly_hour_limit(self, employee, hours, week_start):
+        current_hours = self.scheduling_repository.get_employee_hours_for_week(
+            employee.employee_id,
+            week_start,
+        )
+
+        if current_hours + hours > employee.max_hours_per_week:
+            raise RuleViolationError(
+                "Assignment breaks one or more scheduling rules.",
+                [
+                    {
+                        "rule": "WEEKLY_HOUR_LIMIT",
+                        "employee_id": employee.employee_id,
+                        "employee_name": (
+                            f"{employee.first_name} {employee.last_name}"
+                        ),
+                        "issue": (
+                            f"Would total {current_hours + hours} "
+                            f"hours; limit is {employee.max_hours_per_week}"
+                        ),
+                    }
+                ],
+            )
+
     def save_shift_assignments(self, shift_id, payload):
         try:
             result = self._save_shift_assignments(shift_id, payload)
@@ -162,7 +171,6 @@ class SchedulingService:
             raise
 
     def _save_shift_assignments(self, shift_id, payload):
-
         self.ensure_schedule_is_editable(payload["schedule_id"])
         shift_hours = self.get_shift_duration(shift_id)
 
@@ -177,7 +185,7 @@ class SchedulingService:
             if not assignment["employee_id"]:
                 continue
 
-            self.create_shift_assignment(
+            return self.create_shift_assignment(
                 schedule_id=payload["schedule_id"],
                 employee_id=assignment["employee_id"],
                 role_id=assignment["role_id"],
@@ -204,9 +212,10 @@ class SchedulingService:
         if schedule_id is None:
             raise ValidationError("Schedule ID is required.")
 
-        self.ensure_schedule_is_editable(schedule_id)
+        schedule = self.ensure_schedule_is_editable(schedule_id)
 
         employee = self.employee_service.get_employee(employee_id)
+        self._validate_weekly_hour_limit(employee, hours, schedule.week_start)
 
         employee_name = f"{employee.first_name} {employee.last_name}"
 
