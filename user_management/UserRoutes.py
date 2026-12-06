@@ -108,7 +108,7 @@ def users():
     try:
         _require_administrator()
 
-        users = service.list_users()
+        users = service.list_users(include_inactive=True)
 
         employee_service = EmployeeService(EmployeeRepository(conn))
 

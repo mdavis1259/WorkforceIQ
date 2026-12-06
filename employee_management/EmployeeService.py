@@ -66,8 +66,26 @@ class EmployeeService:
         return role_id in qualification_ids
 
     def get_system_role(self, employee_id):
+        if not employee_id:
+            raise ValidationError([{
+                "field": "employee_id",
+                "issue": "Employee ID must be provided."
+            }])
         employee = self.get_employee(employee_id)
+        if not employee:
+            raise NotFoundError(f"Employee {employee_id} was not found.")
         return self.repository.get_system_role_id(employee.role_id) if employee else None
+
+    def get_hourly_rate(self, employee_id):
+        if not employee_id:
+            raise ValidationError([{
+                "field": "employee_id",
+                "issue": "Employee ID must be provided."
+            }])
+        employee = self.get_employee(employee_id)
+        if not employee:
+            raise NotFoundError(f"Employee {employee_id} was not found.")
+        return employee.hourly_rate
 
     # ----- writes -------------------------------------------------
     def create_employee(self, data, commit=True):

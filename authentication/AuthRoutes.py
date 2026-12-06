@@ -14,6 +14,7 @@ API (JSON)
     GET       /api/auth/me              employee
     GET       /api/users                administrators
     POST      /api/users                administrators
+    POST      /api/users/temporary      administrators
     PATCH     /api/users/<user_id>      administrators
 
 Every mutating request requires the session CSRF token: send an
@@ -493,6 +494,56 @@ def create_user():
         except NotFoundError as error:
             service.auth_repo.rollback()
             return api_error(404, "NOT_FOUND", str(error))
+
+
+@auth_bp.route("/api/users/temporary", methods=["POST"])
+@admin_required
+def create_user_with_temporary_password():
+    data = request.get_json()
+    if not isinstance(data, dict):
+        return api_error(400, "VALIDATION_ERROR", "A JSON object is required.")
+
+    username = data.get("username")
+    employee_id = data.get("employee_id")
+    system_role_id = data.get("system_role_id")
+    details = []
+    if not isinstance(username, str) or not username.strip():
+        details.append({"field": "username", "issue": "Username is required."})
+    if type(employee_id) is not int or employee_id < 1:
+        details.append({"field": "employee_id", "issue": "A valid employee ID is required."})
+    if type(system_role_id) is not int or system_role_id not in (1, 2, 3):
+        details.append({"field": "system_role_id", "issue": "Invalid system role."})
+    if details:
+        return api_error(400, "VALIDATION_ERROR", "One or more fields are invalid.", details)
+
+    with auth_service() as service:
+        try:
+            service.employee_service.get_employee(employee_id)
+            user, temporary_password = service.user_service.create_user(
+                username=username.strip(),
+                system_role_id=system_role_id,
+                employee_id=employee_id,
+                commit=False,
+            )
+            service.auth_repo.commit()
+        except ValidationError as error:
+            service.auth_repo.rollback()
+            return api_error(400, "VALIDATION_ERROR", "One or more fields are invalid.", error.details)
+        except NotFoundError as error:
+            service.auth_repo.rollback()
+            return api_error(404, "NOT_FOUND", str(error))
+
+    response = jsonify({
+        "user": {
+            "userid": user.userid,
+            "username": user.username,
+            "employee_id": user.employee_id,
+            "system_role_id": user.system_role_id,
+        },
+        "temporary_password": temporary_password,
+    })
+    response.headers["Cache-Control"] = "no-store"
+    return response, 201
 
 
 @auth_bp.route("/api/users/<int:user_id>", methods=["PATCH"])

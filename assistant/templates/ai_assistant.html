@@ -1,37 +1,162 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>AI Assistant</h1>
-<p>Ask who is available for a shift, who is qualified for a shift, or whether a schedule stays within budget.</p>
+<style>
+    .assistant-page {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 24px 0 40px;
+    }
 
-<form method="POST">
-    <input type="text" name="question" placeholder="Who is available to cover the Friday evening shift?" size="60" maxlength="500" required>
-    <button>Submit</button>
-</form>
+    .assistant-header {
+        margin-bottom: 24px;
+    }
 
-{% if error %}
-<p class="error">{{ error }}</p>
-{% endif %}
+    .assistant-header h1 {
+        color: var(--primary, #1f4e79);
+        margin-bottom: 8px;
+    }
 
-{% if response %}
-<h2>Answer</h2>
-<p>{{ response.answer }}</p>
-{% if response.degraded %}
-<p><em>The AI model was not available, so a simple keyword search understood this question.</em></p>
-{% endif %}
-{% if response.employees %}
-<table class="table">
-    <thead><tr><th>Name</th><th>Role</th><th>Why</th></tr></thead>
-    <tbody>
-    {% for person in response.employees %}
-        <tr>
-            <td>{{ person.name }}</td>
-            <td>{{ person.role }}</td>
-            <td>{{ person.reasons | join("; ") }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% endif %}
-{% endif %}
+    .assistant-header p,
+    .assistant-hint {
+        color: var(--muted, #666);
+        line-height: 1.6;
+    }
+
+    .assistant-card {
+        background: var(--card-bg, #fff);
+        border: 1px solid var(--border, #d6dce5);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 28px;
+        margin-bottom: 20px;
+    }
+
+    .assistant-card h2 {
+        color: var(--primary, #1f4e79);
+        font-size: 1.2rem;
+        margin-bottom: 12px;
+    }
+
+    .assistant-form label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 8px;
+    }
+
+    .assistant-form input {
+        width: 100%;
+        border: 1px solid var(--border, #d6dce5);
+        border-radius: 8px;
+        padding: 12px 14px;
+        font: inherit;
+    }
+
+    .assistant-form input:focus {
+        outline: none;
+        border-color: var(--primary, #1f4e79);
+        box-shadow: 0 0 0 3px rgba(31, 78, 121, .15);
+    }
+
+    .assistant-form button {
+        width: auto;
+        margin-top: 16px;
+        padding: 12px 22px;
+    }
+
+    .assistant-hint {
+        margin-top: 10px;
+        font-size: .9rem;
+    }
+
+    .assistant-error {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid #f5c2c7;
+        border-radius: 8px;
+        background: #fdecea;
+        color: #b00020;
+    }
+
+    .assistant-answer {
+        line-height: 1.65;
+        white-space: pre-wrap;
+    }
+
+    .assistant-notice {
+        margin-top: 16px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: #fff8e6;
+        color: #6b5200;
+        line-height: 1.5;
+    }
+
+    .assistant-results {
+        overflow-x: auto;
+        margin-top: 20px;
+    }
+
+    .assistant-results table {
+        box-shadow: none;
+    }
+
+    .assistant-results th,
+    .assistant-results td {
+        text-align: left;
+    }
+
+    @media (max-width: 600px) {
+        .assistant-page { padding-top: 12px; }
+        .assistant-card { padding: 20px; }
+        .assistant-form button { width: 100%; }
+    }
+</style>
+
+<div class="assistant-page">
+    <header class="assistant-header">
+        <h1>AI Assistant</h1>
+        <p>Ask who is available for a shift, who is qualified for a shift, or whether a schedule stays within budget.</p>
+    </header>
+
+    <section class="assistant-card" aria-labelledby="assistant-question-title">
+        <h2 id="assistant-question-title">Ask a question</h2>
+        <form method="POST" class="assistant-form">
+            <label for="assistant-question">Your question</label>
+            <input id="assistant-question" type="text" name="question" placeholder="Who is available to cover the Friday evening shift?" maxlength="500" required>
+            <p class="assistant-hint">Ask about employee availability, qualifications, or schedule budgets.</p>
+            <button type="submit" class="btn">Submit</button>
+        </form>
+
+        {% if error %}
+        <p class="assistant-error" role="alert">{{ error }}</p>
+        {% endif %}
+    </section>
+
+    {% if response %}
+    <section class="assistant-card" aria-labelledby="assistant-answer-title">
+        <h2 id="assistant-answer-title">Answer</h2>
+        <p class="assistant-answer">{{ response.answer }}</p>
+        {% if response.degraded %}
+        <p class="assistant-notice">The AI model was not available, so a simple keyword search understood this question.</p>
+        {% endif %}
+        {% if response.employees %}
+        <div class="assistant-results">
+            <table class="table">
+                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Why</th></tr></thead>
+                <tbody>
+                {% for person in response.employees %}
+                    <tr>
+                        <td>{{ person.name }}</td>
+                        <td>{{ person.role }}</td>
+                        <td>{{ person.reasons | join("; ") }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
 {% endblock %}

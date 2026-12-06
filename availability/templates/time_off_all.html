@@ -144,6 +144,7 @@
 
     .new-time-off-button {
         display: inline-block;
+        margin-top: 20px;
         padding: 10px 16px;
         background: #1f4e79;
         color: white;
@@ -203,8 +204,6 @@
             placeholder="Search: Employee ID, name, or status"
             aria-label="Search time-off requests"
         >
-
-        <button type="submit" class="emp-btn">Search</button>
         <input type="hidden" name="page_size" value="{{ page_size }}">
     <div style="display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; justify-content: space-between;">
         <div style="display: flex; gap: 15px; align-items: flex-end;">
@@ -258,18 +257,27 @@
                 <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}">Clear</a>
             </div>
             {% else %}
+            <label class="emp-check">
+                    <input
+                        type="checkbox"
+                        id="onlyFutureCheckbox"
+                        name="only_future"
+                        value="1"
+                        {% if only_future %}checked{% endif %}
+                        onchange="this.form.submit()"
+                    >
+                    Only future
+            </label>
             <a id="clearButton" class="emp-link" href="{{ url_for('availability.time_off_all') }}">Clear</a>
             {% endif %}
         </div>
-        <button id="newTimeOffButton" class="new-time-off-button" type="button">New Time-Off Request</button>
+        <button type="submit" class="emp-btn">Search</button>
     </div>
     </form>
 
     <table>
 
         <tr>
-            <th>Request ID</th>
-            <th>Employee ID</th>
             <th>Employee Name</th>
             <th>Start Date</th>
             <th>End Date</th>
@@ -279,8 +287,6 @@
         {% for request in time_off_data %}
 
         <tr class="time-off-row" onclick="openTimeOffReview({{ request.request_id }}, this)">
-            <td>{{ request.request_id }}</td>
-            <td>{{ request.employee_id }}</td>
             <td>
                 <a class="emp-link" href="{{ url_for('availability.availability_detail', employee_id=request.employee_id) }}" onclick="event.stopPropagation()">
                     {{ employee_names.get(request.employee_id, '') }}
@@ -292,7 +298,7 @@
                 <span class="emp-badge" style="background-color: 
                     {% if request.status == 'Approved' %}#4CAF50
                     {% elif request.status == 'Pending' %}#FFC107
-                    {% elif request.status == 'Rejected' %}#f44336
+                    {% elif request.status == 'Denied' %}#f44336
                     {% else %}#9E9E9E{% endif %};">
                     {{ request.status }}
                 </span>
@@ -318,6 +324,10 @@
         {% if page < pages %}
         <a href="{{ url_for('availability.time_off_all', page=page+1, page_size=page_size, search=search, show_cancelled=1 if show_cancelled else 0, start_date=start_filter, end_date=end_filter, only_future=1 if only_future else 0) }}">Next</a>
         {% endif %}
+    </div>
+
+    <div style="text-align: right;">
+        <button id="newTimeOffButton" class="new-time-off-button" type="button">New Time-Off Request</button>
     </div>
 
 </div>

@@ -11,38 +11,10 @@
     <div class="module-grid">
 
         <div class="module-card">
-            <h2>{% if level == 1 %}View Schedule{% else %}Manage Schedule{% endif %}</h2>
-            <p>{% if level == 1 %}View the upcoming schedule.{% else %}Create and modify the schedule.{% endif %}</p>
-
-            <a href="{{ url_for('scheduling.schedule_workbench')}}">
-                <button class="btn">Open Module</button>
-            </a>
-        </div>
-
-        <div class="module-card">
-            <h2>{% if level == 1 %}Submit Availability{% else %}Availability Management{%endif%}</h2>
-            <p>{% if level == 1 %}Submit your availability for the upcoming period.{%else%} Submit availability and manage employee time-off requests{%endif%}</p>
-            <a href="{{ url_for('availability.availability_selector') }}">
-                <button class="btn">Open Module</button>
-            </a>
-        </div>
-
-        <div class="module-card">
             <h2>{% if level == 1 %}Employee Directory{% else %}Employee Management{% endif %}</h2>
             <p>{% if level == 1 %}View employee directory.{% else %}Add, modify, and maintain employee records.{% endif %}</p>
             <a href="/employees">
                 <button class="btn">Open Module</button>
-            </a>
-        </div>
-
-        <div class="module-card" {% if level != 3 %}hidden{% endif %}>
-            <h2>User Management</h2>
-            <p>Manage user accounts and permissions.</p>
-
-            <a href="{{ url_for('user.users') }}">
-                <button class="btn">
-                    Open Module
-                </button>
             </a>
         </div>
 
@@ -61,27 +33,54 @@
             </a>
         </div>
 
+        <div class="module-card">
+            <h2>{% if level == 1 %}Submit Availability{% else %}Availability Management{%endif%}</h2>
+            <p>{% if level == 1 %}Submit your availability for the upcoming period.{%else%} Submit availability and manage employee time-off requests{%endif%}</p>
+            <a href="{{ url_for('availability.availability_selector') }}">
+                <button class="btn">Open Module</button>
+            </a>
+        </div>
+
         <div class="module-card" {% if level == 1 %}hidden{% endif %}>
             <h2>Forecasting</h2>
             <p>Enter historical data to forecast sales and project labor cost.</p>
-	    <a href="/forecast">
+            <a href="/forecast">
+                    <button class="btn">Open Module</button>
+            </a>
+        </div>
+
+        <div class="module-card">
+            <h2>{% if level == 1 %}View Schedule{% else %}Manage Schedule{% endif %}</h2>
+            <p>{% if level == 1 %}View the upcoming schedule.{% else %}Create and modify the schedule.{% endif %}</p>
+
+            <a href="{{ url_for('scheduling.schedule_workbench')}}">
                 <button class="btn">Open Module</button>
-	    </a>
+            </a>
+        </div>
+
+        <div class="module-card" {% if level != 3 %}hidden{% endif %}>
+            <h2>User Management</h2>
+            <p>Manage user accounts and permissions.</p>
+
+            <a href="{{ url_for('user.users') }}">
+                <button class="btn">
+                    Open Module
+                </button>
+            </a>
+        </div>
+
+        <div class="module-card" {% if level == 1 %}hidden{% endif %}>
+            <h2>AI Assistant</h2>
+            <p>{% if level == 1 %}Ask scheduling questions.{% else %}Ask workforce planning questions.{% endif %}</p>
+            <a href="/ai">
+                    <button class="btn">Open Module</button>
+            </a>
         </div>
 
         <div class="module-card" {% if level == 1 %}hidden{% endif %}>
             <h2>Reports</h2>
             <p>Review labor, productivity, and sales reports.</p>
-	    <p>UNDER CONSTRUCTION</p>
-            <button class="btn">Open Module</button>
-        </div>
-
-        <div class="module-card">
-            <h2>AI Assistant</h2>
-            <p>{% if level == 1 %}Ask scheduling questions.{% else %}Ask workforce planning questions.{% endif %}</p>
-	    <a href="/ai">
-                <button class="btn">Open Module</button>
-	    </a>
+            <button class="btn" disabled title="Reports module will be available in a future release">Future Release</button>
         </div>
 
     </div>

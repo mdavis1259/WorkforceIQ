@@ -1,18 +1,20 @@
 """BudgetReader: read-only weekly labor cost versus labor budget.
 
-Reads the saved schedule and its assignments from SchedulingService and the
-daily labor budget from ForecastService (SDS 8.6: modules call each other
-only through services). It never writes. Only totals are returned, never an
-individual employee's hourly rate.
+Reads the saved schedule and projected labor cost from SchedulingService and
+the labor budget from ForecastService. It never writes. Only totals are
+returned, never an individual employee's hourly rate.
 """
 from datetime import date, timedelta
 
 
 class BudgetReader:
-    def __init__(self, load_schedule, load_assignments, load_forecasts):
+    def __init__(self, load_schedule, load_assignments, load_forecasts,
+                 projected_cost, forecast_summary):
         self._schedule = load_schedule        # (week_start) -> row or None
         self._assignments = load_assignments  # (schedule_id) -> rows
         self._forecasts = load_forecasts      # (start, end) -> Forecast list
+        self._projected_cost = projected_cost  # assignments -> cost
+        self._forecast_summary = forecast_summary  # (start, end) -> summary
 
     def weekly_budget(self, week_start):
         """Return None if no schedule exists for that week, otherwise a dict
@@ -29,15 +31,14 @@ class BudgetReader:
             return None
 
         days = [(start + timedelta(days=n)).isoformat() for n in range(7)]
-        cost = {}
-        count = 0
-        for row in self._assignments(schedule["schedule_id"]):
-            if row["schedule_date"] not in days:
-                continue
-            amount = round(float(row["hours"]) * float(row["hourly_rate"]), 2)
-            cost[row["schedule_date"]] = round(
-                cost.get(row["schedule_date"], 0) + amount, 2)
-            count += 1
+        assignments = [assignment for assignment in
+                       self._assignments(schedule["schedule_id"])
+                       if assignment.schedule_date in days]
+        by_day = {}
+        for assignment in assignments:
+            by_day.setdefault(assignment.schedule_date, []).append(assignment)
+        cost = {day: self._projected_cost(day_assignments)
+                for day, day_assignments in by_day.items()}
 
         forecasts = {f.forecast_date: f
                      for f in self._forecasts(days[0], days[-1])}
@@ -57,14 +58,13 @@ class BudgetReader:
                 else round(budget - spent, 2),
             })
 
-        total_cost = round(sum(r["labor_cost"] for r in rows), 2)
-        total_budget = round(sum(r["labor_budget"] for r in rows
-                                 if r["labor_budget"] is not None), 2)
-        judged = bool(count) and not missing and any(
+        total_cost = round(self._projected_cost(assignments), 2)
+        total_budget = self._forecast_summary(days[0], days[-1])["labor_budget"]
+        judged = bool(assignments) and not missing and any(
             r["labor_budget"] is not None for r in rows)
         return {
             "week_start": start.isoformat(),
-            "has_assignments": bool(count),
+            "has_assignments": bool(assignments),
             "days": rows,
             "projected_labor_cost": total_cost,
             "labor_budget": total_budget,
@@ -103,9 +103,13 @@ def build_default_budget():
             connection.close()
 
     return BudgetReader(
-        load_schedule=lambda w: with_service(lambda s, f: s.create_schedule(w)),
+        load_schedule=lambda w: with_service(lambda s, f: s.get_week(w)),
         load_assignments=lambda sid: with_service(
             lambda s, f: s.get_shift_assignments(sid)),
         load_forecasts=lambda a, b: with_service(
             lambda s, f: f.get_range(a, b)),
+        projected_cost=lambda assignments: with_service(
+            lambda s, f: s.get_projected_labor_cost(assignments)),
+        forecast_summary=lambda a, b: with_service(
+            lambda s, f: f.get_forecast_summary(a, b)),
     )

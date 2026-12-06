@@ -284,11 +284,12 @@
     <h2>Edit availability</h2>
     <form method="dialog">
         <div class="availability-event-details">
-            <p><strong>Shift:</strong> <span id="eventTitle"></span></p>
+            <p><strong>Workday:</strong> <span id="workday"></span></p>
+            <p><strong>Shift Name:</strong> <span id="eventTitle"></span></p>
             <p><strong>Time:</strong> <span id="eventTime"></span></p>
         </div>
         <fieldset class="availability-field">
-            <legend>Availability</legend>
+            <legend>Set Availability:</legend>
             <div class="availability-choice-group">
                 <button id="availableButton" class="availability-choice" type="button" aria-pressed="false">
                     Available
@@ -357,6 +358,7 @@
     const calendarElement = document.getElementById('calendar');
     const modal = document.getElementById('eventModal');
     const eventTitle = document.getElementById('eventTitle');
+    const workday = document.getElementById('workday');
     const eventTime = document.getElementById('eventTime');
     const availableButton = document.getElementById('availableButton');
     const busyButton = document.getElementById('busyButton');
@@ -742,6 +744,8 @@
             if (info.event.start && isApprovedDay(info.event.start)) return;
 
             selectedEvent = info.event;
+            const day = info.event.start.getDay();
+            workday.textContent = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day];
             eventTitle.textContent = info.event.title;
             const options = { hour: 'numeric', minute: '2-digit' };
             const start = info.event.start.toLocaleTimeString([], options);

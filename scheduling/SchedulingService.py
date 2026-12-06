@@ -24,7 +24,7 @@ with a warning, since the Manager has the final say.
 """
 
 from shared.exceptions import ValidationError, RuleViolationError, ForecastMissingError
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from scheduling.ShiftAssignment import ShiftAssignment
 
 class SchedulingService:
@@ -47,6 +47,22 @@ class SchedulingService:
             raise ValidationError("Approved schedules cannot be modified.")
 
         return schedule
+
+    def get_shift_duration(self, shift_id):
+        shift = self.availability_service.get_shift_by_id(shift_id)
+        if shift is None:
+            raise ValidationError(f"Shift {shift_id} not found.")
+
+        try:
+            start = datetime.combine(datetime.min.date(), time.fromisoformat(shift.start_time))
+            end = datetime.combine(datetime.min.date(), time.fromisoformat(shift.end_time))
+        except (TypeError, ValueError) as error:
+            raise ValidationError(f"Shift {shift_id} has invalid start or end times.") from error
+
+        if end <= start:
+            raise ValidationError(f"Shift {shift_id} must end after it starts on the same day.")
+
+        return (end - start).total_seconds() / 3600
 
     def validate_shift_assignment(self, assignment: ShiftAssignment, week_start, workday_id):
         employee = self.employee_service.get_employee(assignment.employee_id)
@@ -90,26 +106,11 @@ class SchedulingService:
                 ]
             )
 
-        # Weekly Hours
-        current_hours = self.scheduling_repository.get_employee_hours_for_week(
-            assignment.employee_id,
-            week_start
+        self._validate_weekly_hour_limit(
+            employee,
+            assignment.hours,
+            week_start,
         )
-
-        if current_hours + assignment.hours > employee.max_hours_per_week:
-                raise RuleViolationError(
-                    "Assignment breaks one or more scheduling rules.",
-                    [
-                        {
-                            "rule": "WEEKLY_HOUR_LIMIT",
-                            "employee_id": employee.employee_id,
-                            "issue": (
-                                f"Would total {current_hours + assignment.hours} "
-                                f"hours; limit is {employee.max_hours_per_week}"
-                            )
-                        }
-                    ]
-                )
         
         # Overlap
         if self.scheduling_repository.has_overlapping_assignment(
@@ -136,6 +137,30 @@ class SchedulingService:
 
         return True
 
+    def _validate_weekly_hour_limit(self, employee, hours, week_start):
+        current_hours = self.scheduling_repository.get_employee_hours_for_week(
+            employee.employee_id,
+            week_start,
+        )
+
+        if current_hours + hours > employee.max_hours_per_week:
+            raise RuleViolationError(
+                "Assignment breaks one or more scheduling rules.",
+                [
+                    {
+                        "rule": "WEEKLY_HOUR_LIMIT",
+                        "employee_id": employee.employee_id,
+                        "employee_name": (
+                            f"{employee.first_name} {employee.last_name}"
+                        ),
+                        "issue": (
+                            f"Would total {current_hours + hours} "
+                            f"hours; limit is {employee.max_hours_per_week}"
+                        ),
+                    }
+                ],
+            )
+
     def save_shift_assignments(self, shift_id, payload):
         try:
             result = self._save_shift_assignments(shift_id, payload)
@@ -146,8 +171,8 @@ class SchedulingService:
             raise
 
     def _save_shift_assignments(self, shift_id, payload):
-
         self.ensure_schedule_is_editable(payload["schedule_id"])
+        shift_hours = self.get_shift_duration(shift_id)
 
         self.scheduling_repository.delete_shift_assignments(
             payload["schedule_id"],
@@ -160,13 +185,13 @@ class SchedulingService:
             if not assignment["employee_id"]:
                 continue
 
-            self.create_shift_assignment(
+            return self.create_shift_assignment(
                 schedule_id=payload["schedule_id"],
                 employee_id=assignment["employee_id"],
                 role_id=assignment["role_id"],
                 shift_id=shift_id,
                 schedule_date=payload["schedule_date"],
-                hours=8,
+                hours=shift_hours,
                 commit=False,
             )
 
@@ -187,9 +212,10 @@ class SchedulingService:
         if schedule_id is None:
             raise ValidationError("Schedule ID is required.")
 
-        self.ensure_schedule_is_editable(schedule_id)
+        schedule = self.ensure_schedule_is_editable(schedule_id)
 
         employee = self.employee_service.get_employee(employee_id)
+        self._validate_weekly_hour_limit(employee, hours, schedule.week_start)
 
         employee_name = f"{employee.first_name} {employee.last_name}"
 
@@ -483,6 +509,7 @@ class SchedulingService:
             summary["requirements_processed"] += 1
 
             required_count = requirement.required_count
+            shift_hours = self.get_shift_duration(requirement.shift_id)
 
             schedule_date = self.get_schedule_date(
                 week_start, requirement.workday_id
@@ -532,7 +559,7 @@ class SchedulingService:
                 employee
                 for employee in candidate_employees
                 if (self.scheduling_repository.get_employee_hours_for_week(
-                    employee.employee_id, week_start) + 8 <= employee.max_hours_per_week)]
+                    employee.employee_id, week_start) + shift_hours <= employee.max_hours_per_week)]
 
             # Overlap filter
             candidate_employees = [
@@ -572,7 +599,7 @@ class SchedulingService:
                     role_id=requirement.role_id,
                     shift_id=requirement.shift_id,
                     schedule_date=schedule_date,
-                    hours=8
+                    hours=shift_hours
                 )
 
                 self.validate_shift_assignment(assignment, week_start, requirement.workday_id)
@@ -587,7 +614,7 @@ class SchedulingService:
                     commit=False,
                 )
 
-                labor_cost = employee.hourly_rate * 8
+                labor_cost = employee.hourly_rate * shift_hours
 
                 if schedule_date not in summary["daily_labor_cost"]:
                     summary["daily_labor_cost"][schedule_date] = 0
@@ -651,6 +678,34 @@ class SchedulingService:
         schedule_id
     ):
         return self.scheduling_repository.get_shift_assignments(schedule_id)
+
+    def get_open_slots_for_week(self, week_start, assignments):
+        required_by_shift = {}
+        for requirement in self.scheduling_repository.get_staffing_requirements():
+            key = (
+                self.get_schedule_date(week_start, requirement.workday_id),
+                requirement.shift_id,
+            )
+            required_by_shift[key] = required_by_shift.get(key, 0) + requirement.required_count
+
+        assigned_by_shift = {}
+        for assignment in assignments:
+            key = (assignment.schedule_date, assignment.shift_id)
+            assigned_by_shift[key] = assigned_by_shift.get(key, 0) + 1
+
+        return sum(
+            max(0, required - assigned_by_shift.get(key, 0))
+            for key, required in required_by_shift.items()
+        )
+
+    def get_projected_labor_cost(self, assignments):
+
+        total_cost = 0
+        for assignment in assignments:
+            cost_per_hour = self.employee_service.get_hourly_rate(assignment.employee_id)
+            total_cost += cost_per_hour * assignment.hours
+
+        return total_cost
 
     def get_shift_management_data(self):
 

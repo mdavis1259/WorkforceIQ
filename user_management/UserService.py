@@ -89,9 +89,9 @@ class UserService:
         return self.repository.get_user_by_username(username)
 
 
-    def list_users(self):
+    def list_users(self, include_inactive=False):
         """
-        Retrieve all active user accounts.
+        Retrieve active user accounts, or all accounts when requested.
 
         SDS Layer:
             Module Layer
@@ -99,7 +99,7 @@ class UserService:
         Returns:
             List of User contract objects.
         """
-        return self.repository.list_users()
+        return self.repository.list_users(include_inactive=include_inactive)
 
 
     def create_user(

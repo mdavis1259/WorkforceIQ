@@ -49,11 +49,10 @@ jobs:
           print(cursor.fetchall())
           "
 
-      - name: Run Unit Tests
+      - name: Run All Tests
         run: |
-          python -m unittest discover -s tests -p "test_*.py"
-
-      - name: Run Module Tests
-        run: |
-          python -m unittest discover -s . -p "*Tests.py"
+          status=0
+          python -m unittest discover -s tests -p "test_*.py" || status=1
+          python -m unittest discover -s . -p "*Tests.py" || status=1
+          exit "$status"
           

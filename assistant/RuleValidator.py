@@ -46,8 +46,9 @@ class RuleValidator:
         do not match the daily figures; each over-budget day is listed."""
         days = budget["days"]
         cost = round(sum(d["labor_cost"] for d in days), 2)
+        # Match ForecastService's whole-dollar workbench summary.
         plan = round(sum(d["labor_budget"] for d in days
-                         if d["labor_budget"] is not None), 2)
+                         if d["labor_budget"] is not None))
         consistent = (abs(cost - budget["projected_labor_cost"]) < 0.01
                       and abs(plan - budget["labor_budget"]) < 0.01)
         violations = [

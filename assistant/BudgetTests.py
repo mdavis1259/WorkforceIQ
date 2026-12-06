@@ -8,6 +8,7 @@ from assistant.AssistantService import AssistantService
 from assistant.BudgetReader import BudgetReader
 from assistant.OllamaClient import OllamaError
 from assistant.WeekResolver import resolve_week
+from scheduling.SchedulingService import SchedulingService
 from shared.exceptions import PermissionDeniedError
 
 WEEK = "2026-11-30"  # a Monday
@@ -20,19 +21,25 @@ def forecast(day, budget, status="Approved"):
 
 
 def row(day, hours, rate):
-    return {"schedule_date": day, "hours": hours, "hourly_rate": rate,
-            "first_name": "A", "last_name": "B"}
+    return SimpleNamespace(schedule_date=day, hours=hours, employee_id=rate)
 
 
 def make_reader(weeks=None, assignments=None, forecasts=None):
     weeks = {WEEK: {"schedule_id": 1}} if weeks is None else weeks
     assignments = [] if assignments is None else assignments
     forecasts = [] if forecasts is None else forecasts
+    employees = SimpleNamespace(get_hourly_rate=lambda employee_id: employee_id)
+    scheduling = SchedulingService(None, employees, None, None)
     return BudgetReader(
         load_schedule=lambda w: weeks.get(w),
         load_assignments=lambda sid: assignments,
         load_forecasts=lambda a, b: [f for f in forecasts
-                                     if a <= f.forecast_date <= b])
+                                     if a <= f.forecast_date <= b],
+        projected_cost=scheduling.get_projected_labor_cost,
+        forecast_summary=lambda a, b: {
+            "labor_budget": round(sum(f.labor_budget for f in forecasts
+                                      if a <= f.forecast_date <= b))
+        })
 
 
 class FakeData:
@@ -143,6 +150,24 @@ class BudgetReaderTests(unittest.TestCase):
         reader = make_reader(assignments=[row("2026-11-30", 8, 20)],
                              forecasts=[forecast("2026-11-30", 500.0, "Draft")])
         self.assertTrue(reader.weekly_budget(WEEK)["draft_forecast"])
+
+    def test_weekly_budget_uses_scheduling_forecast_summary_rounding(self):
+        reader = make_reader(assignments=[row(WEEK, 1, 200.4)],
+                             forecasts=[forecast(WEEK, 200.4)])
+        result = reader.weekly_budget(WEEK)
+        self.assertEqual(result["labor_budget"], 200)
+        self.assertFalse(result["within_budget"])
+        from assistant.RuleValidator import RuleValidator
+        self.assertTrue(RuleValidator(FakeData()).validate_budget(result)["passed"])
+
+    def test_projected_cost_rounds_after_scheduling_sums_assignments(self):
+        reader = make_reader(
+            assignments=[row(WEEK, 1, 0.007) for _ in range(3)],
+            forecasts=[forecast(WEEK, 1.0)])
+        result = reader.weekly_budget(WEEK)
+        self.assertEqual(result["projected_labor_cost"], 0.02)
+        from assistant.RuleValidator import RuleValidator
+        self.assertTrue(RuleValidator(FakeData()).validate_budget(result)["passed"])
 
 
 class BudgetAssistantTests(unittest.TestCase):

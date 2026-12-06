@@ -55,7 +55,7 @@ class AssistantRouteTests(unittest.TestCase):
     def test_associate_gets_403_error_format(self):
         r = self.signed_in(1).post("/api/assistant/query", json={"question": "Who is available?"})
         self.assertEqual(r.status_code, 403)
-        self.assertEqual(r.get_json()["error"]["code"], "PERMISSION_DENIED")
+        self.assertEqual(r.get_json()["error"]["code"], "FORBIDDEN")
 
     def test_short_question_400(self):
         r = self.signed_in(2).post("/api/assistant/query", json={"question": "hi"})
@@ -72,8 +72,15 @@ class AssistantRouteTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Ana Ruiz", page.data)
         self.assertIn(b"keyword search", page.data)
-        self.assertIn(b"3 to 500", c.post("/ai", data={"question": "x"}).data)
-        self.assertEqual(c.get("/ai").status_code, 200)
+        self.assertIn(b'id="assistant-answer-title"', page.data)
+        self.assertIn(b'<th scope="col">Name</th>', page.data)
+        error_page = c.post("/ai", data={"question": "x"})
+        self.assertIn(b"3 to 500", error_page.data)
+        self.assertIn(b'role="alert"', error_page.data)
+        initial_page = c.get("/ai")
+        self.assertEqual(initial_page.status_code, 200)
+        self.assertIn(b'<label for="assistant-question">', initial_page.data)
+        self.assertNotIn(b'id="assistant-answer-title"', initial_page.data)
 
 
 if __name__ == "__main__":

@@ -440,7 +440,7 @@ class SchedulingRepository:
             FROM ShiftAssignments
             WHERE employee_id = ?
             AND schedule_date >= ?
-            AND schedule_date <= date(?, '+7 days'
+            AND schedule_date <= date(?, '+6 days'
             )
         """, (
             employee_id, 

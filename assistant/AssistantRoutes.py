@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, render_template, request
 from flask_login import login_required
 
 from assistant.Controller import Controller
+from authentication.AuthRoutes import manager_required
 from shared.exceptions import PermissionDeniedError, ValidationError
 
 ai_bp = Blueprint("assistant", __name__, template_folder="templates")
@@ -35,6 +36,7 @@ def _question():
 # GET/POST /ai  (the page)
 @ai_bp.route("/ai", methods=["GET", "POST"])
 @login_required
+@manager_required
 def ai_assistant():
     response, error = None, None
     if request.method == "POST":
@@ -48,6 +50,7 @@ def ai_assistant():
 # POST /api/assistant/query
 @ai_bp.route("/api/assistant/query", methods=["POST"])
 @login_required
+@manager_required
 def query():
     try:
         return jsonify(controller.query(_question()))
@@ -60,5 +63,6 @@ def query():
 # GET /api/assistant/health
 @ai_bp.route("/api/assistant/health", methods=["GET"])
 @login_required
+@manager_required
 def health():
     return jsonify(controller.health())
