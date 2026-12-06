@@ -798,4 +798,19 @@ class SchedulingService:
             summary["projected_labor_cost"]
             > summary["labor_budget"]
         )
-    
+
+    def compute_cost(self, week_start):
+
+        schedule = self.get_week(week_start)
+
+        if schedule is None:
+            raise ValidationError("Schedule not found.")
+
+        summary = self.get_schedule_summary(schedule.schedule_id)
+
+        return {
+            "projected_labor_cost": summary["projected_labor_cost"],
+            "labor_budget": summary["labor_budget"],
+            "variance": summary["variance"],
+            "within_budget": summary["within_budget"]
+        }

@@ -388,7 +388,14 @@ def add_assignment():
     try:
         payload = request.get_json()
 
-        assignment = service.create_shift_assignment(payload)
+        assignment = service.create_shift_assignment(
+            schedule_id=payload["schedule_id"],
+            employee_id=payload["employee_id"],
+            role_id=payload["role_id"],
+            shift_id=payload["shift_id"],
+            schedule_date=payload["schedule_date"],
+            hours=payload["hours"]
+        )
     
         return jsonify(asdict(assignment)), 201
         
@@ -406,7 +413,13 @@ def update_assignment(assignment_id):
     try:
         payload = request.get_json()
 
-        assignment = service.update_shift_assignment(assignment_id, payload)
+        assignment = service.update_shift_assignment(
+            payload["week_start"],
+            assignment_id,
+            payload["role_id"],
+            payload["employee_id"],
+            payload["workday_id"]
+        )
 
         if assignment is None:
             return api_error(
