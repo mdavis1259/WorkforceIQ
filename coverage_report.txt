@@ -1,0 +1,68 @@
+Name                                        Stmts   Miss  Cover   Missing
+-------------------------------------------------------------------------
+app.py                                         45      2    96%   66, 84
+assistant\AssistantData.py                     49      0   100%
+assistant\AssistantRouteTests.py               66      1    98%   87
+assistant\AssistantRoutes.py                   40      2    95%   58, 68
+assistant\AssistantService.py                  38      1    97%   57
+assistant\AssistantTests.py                   238      1    99%   341
+assistant\BudgetReader.py                      58      0   100%
+assistant\BudgetTests.py                      150      1    99%   241
+assistant\Controller.py                        16      1    94%   29
+assistant\IntentParser.py                     138     10    93%   62, 78, 81, 110-113, 142, 225-226
+assistant\OllamaClient.py                      38      6    84%   58-62, 65
+assistant\QueryPlanner.py                     103      8    92%   47, 70, 90, 99, 131, 151, 156-157
+assistant\ResponseBuilder.py                   60      2    97%   71, 82
+assistant\RuleValidator.py                     29      1    97%   33
+assistant\ShiftNamesTests.py                   26      1    96%   56
+assistant\WeekResolver.py                      19      0   100%
+assistant\__init__.py                           0      0   100%
+authentication\AuthRepository.py                7      0   100%
+authentication\AuthRouteTests.py              187      1    99%   443
+authentication\AuthRoutes.py                  325     31    90%   103, 112, 118, 159-161, 228-231, 237-239, 262-263, 273, 310, 455, 461-462, 468-469, 494-496, 504, 565, 570-571, 583, 606-607
+authentication\AuthService.py                  29      6    79%   119-125
+authentication\AuthTests.py                    50      1    98%   97
+authentication\__init__.py                      0      0   100%
+availability\Availability.py                    9      0   100%
+availability\AvailabilityRepository.py        251     71    72%   161, 179-181, 188, 223-224, 231-236, 243, 256-260, 301-319, 323-335, 339-343, 371-373, 384-386, 390-393, 467, 470, 473-475, 479-491, 503-505
+availability\AvailabilityRoutes.py            483    176    64%   96, 110-112, 120, 178, 180, 183-186, 206-211, 232, 240, 244, 267, 275-278, 291, 317-319, 322, 429, 436-437, 440, 449-452, 463-520, 527-571, 580, 604-618, 636-639, 643-644, 661-664, 672, 676, 680-683, 686, 690, 694-695, 721, 723, 725, 728, 733, 736-745, 769-774
+availability\AvailabilityService.py           491    100    80%   60, 78, 80, 82, 91, 106-107, 117-123, 131, 143-144, 156-157, 176, 183-184, 190-191, 211, 219, 221, 223, 228, 233, 236, 241, 252, 289, 294-295, 305-306, 332-333, 349-360, 365, 367, 370-371, 382, 397-398, 420-421, 427-429, 466, 469, 473, 476, 489-490, 498, 504-505, 514-515, 536, 541, 554-555, 561-562, 585-586, 621, 639-640, 661, 663, 666, 674, 679, 681, 703, 716, 722, 728, 731, 734, 737, 740
+availability\AvailabilityTests.py            1095     10    99%   1583, 1893, 1914, 2198-2199, 2208-2209, 2218-2219, 2325
+availability\Shift.py                           9      0   100%
+availability\TimeOff.py                         9      0   100%
+availability\__init__.py                        0      0   100%
+database\connection.py                          8      0   100%
+employee_management\Employee.py                18      0   100%
+employee_management\EmployeeRepository.py     109      2    98%   202, 208
+employee_management\EmployeeRouteTests.py     445      1    99%   727
+employee_management\EmployeeRoutes.py         251      5    98%   104-106, 246, 268
+employee_management\EmployeeService.py        190     18    91%   65-66, 70, 76, 81, 87, 124-126, 151-153, 163-165, 168, 248, 269
+employee_management\EmployeeTests.py          175      1    99%   282
+employee_management\Qualifications.py           6      0   100%
+employee_management\Roles.py                    7      0   100%
+employee_management\__init__.py                 0      0   100%
+errors.py                                       1      0   100%
+forecasting\Forecast.py                        14      0   100%
+forecasting\ForecastRepository.py              67     24    64%   9, 54, 61-67, 115, 166, 171-181, 185-198, 202-214, 218-234
+forecasting\ForecastRouteTests.py              46      1    98%   130
+forecasting\ForecastRoutes.py                 214    124    42%   44, 51-54, 80, 87, 99, 147, 165-212, 219-264, 272-308, 318-349, 358-398, 422, 438-455
+forecasting\ForecastService.py                131     54    59%   87-88, 168, 179-188, 192-200, 204-205, 210-212, 217, 222-224, 233-309
+forecasting\ForecastTests.py                  130      7    95%   40, 51, 57, 228, 243, 276, 389
+forecasting\__init__.py                         0      0   100%
+scheduling\Schedule.py                          8      0   100%
+scheduling\SchedulingRepository.py            119     22    82%   62-78, 109, 231, 262-270, 274-281, 356-374, 391-400, 414, 418-425, 469
+scheduling\SchedulingRoutes.py                302    130    57%   81, 99, 108, 136, 143, 155, 216-235, 315, 335-359, 367-377, 386-403, 411-434, 442-451, 459-468, 476-501, 509-524, 531-551, 558-572, 579-589, 596-611, 618-645, 652-664, 671-684, 690-705
+scheduling\SchedulingService.py               288     61    79%   47, 54, 59-60, 77, 98, 126, 193, 223, 237, 261-268, 273-275, 279-293, 331, 382, 393, 398, 403, 408, 434, 439, 444, 459, 472, 718-727, 768-785, 795-802, 809-816
+scheduling\SchedulingTests.py                 418      1    99%   1371
+scheduling\ShiftAssignment.py                  14      0   100%
+scheduling\StaffingRequirement.py              11      1    91%   13
+scheduling\__init__.py                          0      0   100%
+shared\exceptions.py                           36      0   100%
+user_management\User.py                        11      0   100%
+user_management\UserRepository.py              66      4    94%   372-382
+user_management\UserRoutes.py                  88     49    44%   74, 85, 137-165, 181-241, 259-356
+user_management\UserService.py                 71     19    73%   130, 181, 186, 191, 196, 203, 227, 245-250, 270-284
+user_management\UserTests.py                  308      1    99%   733
+user_management\__init__.py                     0      0   100%
+-------------------------------------------------------------------------
+TOTAL                                        7610    958    87%
