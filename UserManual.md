@@ -291,13 +291,28 @@ Then, click the `Retrieve Forecast` button. This will show you 14 cards, one for
 
 > **Note:** Once a Forecast has been approved it cannot be edited, either by directly editing or changing Forecast settings
 
-If you do not agree with the average projected sales for a certain day, you may click on it (the Blue text), and a new text field will popup below. You may enter any value of US currency, greater than $0, and less than $1,000,000, inclusive. If you need to enter a value higher than $1,000,000, please speak to an Administrator.
+If you do not agree with the average projected sales for a certain day, you may click on it (the Blue text), and a new text field will popup below. You may enter any value of US currency, greater than $0, and less than $1,000,000, inclusive. If you need to enter a value higher than $1,000,000, please speak to an Administrator. After you click `Save`, the **Labor Budget**, **Upper Bound**, and **Lower Bound** will update based on the new value.
 
 If you want to edit the settings of the Forecasts, click the `⚙ Settings` button in the top right. This will open a new box with the following fields:
 - **Labor Cost Target (%)** - The percent of the forecasted sales that will be spent on labor. Directly determines the value of the **Projected Labor Budget** for each card.
-- **Uncertainty Tolerance** - The level of variance in the projection. *Conservative* creates higher **Upper Bounds** and lower **Lower Bounds**, *Aggressive* does the opposite. 
+- **Uncertainty Tolerance** - The level of variance in the projection. *Conservative* creates higher **Upper Bounds** and lower **Lower Bounds**, *Aggressive* does the opposite.
 
 Once you have selected your settings, click the `Update Forecast` button. Any unapproved, or Draft, cards will update with the new values. Approving at this point will lock these values in, meaning you may change the settings without affecting that card or any other Approved cards.
+
+### Import Historical Demand Data
+To add historical sales data, click `⚙ Settings`, select a CSV file under **Historical Demand Import**, then click `Import Historical Data`.
+
+The CSV must include these columns:
+- **demand_date** - The date in `YYYY-MM-DD` format
+- **sales_amount** - A number greater than or equal to 0
+
+For example:
+```csv
+demand_date,sales_amount
+2026-01-01,1250.00
+```
+
+After a successful import, a message confirms the number of records added. At least 56 historical demand records are required to generate forecasts.
 
 > **Note:** If you plan on creating a Schedule for a week, be sure to Approve every day of that Week first. A default week for WorkforceIQ begins on a Monday and ends on a Sunday.
 
@@ -332,7 +347,7 @@ Once you have selected a week, this will display the **Status** of the forecasts
 It will also display the **Projected Sales** for the entire week, the **Required Labor Hours** for the week, and the total **Labor Budget.** See [Forecasting](#forecasting---httplocalhost5000forecast) for more details on what these fields mean.
 
 #### **Schedule Summary**
-This gives a Summary of the schedule that will be generated. It contains:
+This gives a Summary of the schedule that will be generated. The values are calculated from the selected week's assignments and forecast. It contains:
 - **Status**: Can be in the following states:
    - **Not Generated** means you haven't clicked the `Generate Draft Schedule` button yet.
    - **Draft 🔴** means you've generated a Draft, but not approved it yet.
@@ -340,13 +355,13 @@ This gives a Summary of the schedule that will be generated. It contains:
 - **Unfilled Slots:** The number of employees still needed to fill every shift to achieve the desired Labor Hours. The scheduler should have already assigned every available, qualified employee. A value higher than 0 here may imply the need to hire more employees.
 - **Projected Labor Cost:** The total cost of each employee's salary for the week.
 - **Budget:** The **Labor Budget** from the Forecast
-- **Variance:** Budget - Projected Labor Cost = Variance. Positive value means you are spending less than the schedule budgeted for, negative means the opposite.
+- **Variance:** Budget - Projected Labor Cost = Variance. Positive value means you are spending less than the schedule budgeted for, negative means the opposite. The value is green when within budget and red when over budget.
 #### **Generate Draft and Approve Draft**
 Below the Schedule Summary are 2 buttons:
 
 **Generate Draft Schedule:** Sets the Schedule Summary status to Draft 🔴. During this state, you are able to click on the shifts and edit them (see [Weekly Schedule](#weekly-schedule-1) below).
 
-**Approve Schedule:** Sets the Schedule Summary status to Approved ✅. Associates assigned to the schedule will now see the shifts they're working, and the AI Assistant will refer to it when asked budget questions
+**Approve Schedule:** Sets the Schedule Summary status to Approved ✅. If the projected labor cost is over budget, a warning asks you to confirm that you want to approve anyway. Click `OK` to continue or `Cancel` to leave the schedule unapproved. Associates assigned to the schedule will now see the shifts they're working, and the AI Assistant will refer to it when asked budget questions.
 
 #### **Weekly Schedule**
 Click the events on the calendar to see details for this Shift such as:
@@ -356,9 +371,9 @@ Click the events on the calendar to see details for this Shift such as:
 - **Open Slots:** The number of unassigned slots in this shift. Required - Assigned = Open Slots
 
 Below are the **Assignments** for the shift. The scheduler will automatically assign as many roles as it can. You may manually change any of these by clicking the dropdown menu. It will list the availble employees for that shift, and you can select the one you want. 
-> **Note:** You may receive a warning if you manually assign an Employee and go over their maximum hours per week. You can get rid of the warning by unassigning them from this shift. 
-
 > **Note:** If you have already Approved the schedule, you are **no longer able** to edit Assignments.
+
+When you save assignment changes, the application checks that each employee is available for the shift, has the required role, stays within their weekly maximum hours, and does not have an overlapping shift. If an assignment breaks one of these rules, the changes will not be saved and a message will explain the problem. Correct or remove the assignment, then save again.
 
 The final field is **Labor Analysis**. This lists the total labor **Hours** for the shift, the total **Cost** of the labor, and the **Variance** between that cost and the budget.
 
@@ -450,4 +465,3 @@ python app.py
 Press `Ctrl + C` to stop the program.
 
 Then, if you haven't already, close the webpage you were on from your browser. 
-

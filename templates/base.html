@@ -27,6 +27,7 @@
 
     <main class="container">
 
+        {% block base_flash_messages %}
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -36,6 +37,7 @@
                 {% endfor %}
             {% endif %}
         {% endwith %}
+        {% endblock %}
 
         {% block content %}
         {% endblock %}

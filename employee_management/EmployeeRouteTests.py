@@ -575,6 +575,8 @@ class PageTests(RouteTestCase):
         self.assertIn("Ana Ruiz", detail)
         self.assertIn("Cash Handling, Food Handler", detail)
         self.assertIn("Ana Ruiz was added.", detail)
+        self.assertEqual(detail.count("Ana Ruiz was added."), 1)
+        self.assertNotIn('class="flash success"', detail)
 
     def test_add_form_shows_errors_and_keeps_what_was_typed(self):
         self.sign_in("manager")
@@ -686,6 +688,8 @@ class PageTests(RouteTestCase):
         self.assertEqual(self.employee_row(4)[6], 0)
         listing = self.client.get("/employees").data.decode()
         self.assertIn("Bea Associate was deactivated.", listing)
+        self.assertEqual(listing.count("Bea Associate was deactivated."), 1)
+        self.assertNotIn('class="flash success"', listing)
 
     def test_reactivate_page_and_buttons(self):
         self.sign_in("manager")
@@ -701,6 +705,8 @@ class PageTests(RouteTestCase):
         self.assertEqual(self.employee_row(4)[6], 1)
         detail = self.client.get("/employees/4").data.decode()
         self.assertIn("Bea Associate was reactivated.", detail)
+        self.assertEqual(detail.count("Bea Associate was reactivated."), 1)
+        self.assertNotIn('class="flash success"', detail)
         self.assertNotIn("Reactivate", detail)
 
     def test_reactivate_page_is_for_managers_and_404s(self):
