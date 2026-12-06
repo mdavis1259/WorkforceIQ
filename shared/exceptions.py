@@ -72,7 +72,7 @@ class ForecastMissingError(Exception):
 
         self.error = True
         self.code = "FORECAST_MISSING"
-        self.message("The week selected is missing an approved forecast.")
+        self.message = "The week selected is missing an approved forecast."
         self.details = details or {}
 
 class RuleViolationError(Exception):
@@ -81,4 +81,3 @@ class RuleViolationError(Exception):
         super().__init__(message)
         self.details = details or []
         
-

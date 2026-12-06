@@ -2,7 +2,7 @@ import numpy as np
 from sklearn.linear_model import LinearRegression
 from datetime import date, datetime, timedelta
 from forecasting.Forecast import Forecast
-from shared.exceptions import InsufficientHistoryError
+from shared.exceptions import InsufficientHistoryError, ValidationError
 
 
 class ForecastService:
@@ -20,6 +20,21 @@ class ForecastService:
         )
 
     def generate_forecast(self, start_date=None, horizon_days=14, sales_per_labor_hour_goal=55.0, labor_percent=18.0, uncertainty=1.0):
+        try:
+            forecasts = self._generate_forecast(
+                start_date=start_date,
+                horizon_days=horizon_days,
+                sales_per_labor_hour_goal=sales_per_labor_hour_goal,
+                labor_percent=labor_percent,
+                uncertainty=uncertainty,
+            )
+            self.repository.commit()
+            return forecasts
+        except Exception:
+            self.repository.rollback()
+            raise
+
+    def _generate_forecast(self, start_date=None, horizon_days=14, sales_per_labor_hour_goal=55.0, labor_percent=18.0, uncertainty=1.0):
         """
         Generate a staffing forecast
         using historical demand data.
@@ -96,7 +111,8 @@ class ForecastService:
                 ),
                 required_labor_hours,
                 labor_budget,
-                "Draft"
+                "Draft",
+                commit=False,
             )
 
             forecasts.append(
@@ -161,11 +177,10 @@ class ForecastService:
     def approve_forecast(self, forecast_id):
 
         if not forecast_id or forecast_id == "None":
-            return api_error(
-                400,
-                "VALIDATION_ERROR",
-                "Missing forecast_id"
-            )
+            raise ValidationError([{
+                "field": "forecast_id",
+                "issue": "Forecast ID must be a valid number."
+            }])
 
         forecast_id = int(forecast_id)
 
@@ -174,6 +189,17 @@ class ForecastService:
     def update_draft_forecasts(self, labor_percent, uncertainty):
 
         self.repository.delete_draft_forecasts()
+
+    def recalculate_draft_forecasts(self, labor_percent, uncertainty):
+        try:
+            self.repository.delete_draft_forecasts(commit=False)
+        except Exception:
+            self.repository.rollback()
+            raise
+        return self.generate_draft_forecast(
+            labor_percent=labor_percent,
+            uncertainty=uncertainty,
+        )
 
     def calculate_required_labor_hours(self, projected_sales, sales_per_labor_hour_goal):
         if sales_per_labor_hour_goal <= 0:

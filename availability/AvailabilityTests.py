@@ -4,6 +4,7 @@ import re
 import sqlite3
 import tempfile
 import unittest
+import warnings
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -15,7 +16,12 @@ from availability.AvailabilityRepository import AvailabilityRepository
 from availability.AvailabilityService import AvailabilityService
 from employee_management.EmployeeRepository import EmployeeRepository
 from employee_management.EmployeeService import EmployeeService
-from shared.exceptions import ValidationError, NotFoundError, ConflictError
+from shared.exceptions import (
+    ValidationError,
+    NotFoundError,
+    ConflictError,
+    InvalidStateError,
+)
 
 
 class AvailabilityTests(unittest.TestCase):
@@ -199,23 +205,29 @@ class AvailabilityTests(unittest.TestCase):
         return AvailabilityService(repository, employee_service), conn
 
     def login(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "employee", "password": "password"},
+            data={"username": "employee", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
     def login_manager(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "another", "password": "password"},
+            data={"username": "another", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
     def login_administrator(self):
+        csrf_token = self.set_csrf_token()
         response = self.client.post(
             "/login",
-            data={"username": "administrator", "password": "password"},
+            data={"username": "administrator", "password": "password",
+                  "csrf_token": csrf_token},
         )
         self.assertEqual(response.status_code, 302)
 
@@ -318,21 +330,21 @@ class AvailabilityTests(unittest.TestCase):
         service, conn = self.get_service()
         day = "2026-11-17"
         ids = [101, 202, 203, 204, 999]
-        expected = {employee_id: service.is_employee_available(employee_id, day, 1)
+        expected = {employee_id: service.is_available(employee_id, day, 1)
                     for employee_id in ids}
         self.assertEqual(expected, {101: True, 202: False, 203: False,
                                     204: True, 999: True})
         statements = []
         conn.set_trace_callback(statements.append)
         snapshot = service.get_availability_snapshot(day, 1)
-        actual = {employee_id: service.is_employee_available(
+        actual = {employee_id: service.is_available(
             employee_id, day, 1, snapshot=snapshot) for employee_id in ids}
         self.assertEqual(actual, expected)
         self.assertEqual(len([s for s in statements if s.lstrip().upper().startswith("SELECT")]), 2)
         with self.assertRaises(ValueError):
-            service.is_employee_available(101, "2026-11-18", 1, snapshot=snapshot)
+            service.is_available(101, "2026-11-18", 1, snapshot=snapshot)
         with self.assertRaises(ValueError):
-            service.is_employee_available(101, day, 2, snapshot=snapshot)
+            service.is_available(101, day, 2, snapshot=snapshot)
 
     def test_availability_checks_missing_entries_and_approved_time_off(self):
         connection = sqlite3.connect(self.database_path)
@@ -355,11 +367,14 @@ class AvailabilityTests(unittest.TestCase):
         snapshot = service.get_availability_snapshot(day, 1)
         for employee_id, available in expected.items():
             with self.subTest(employee_id=employee_id):
-                self.assertEqual(service.is_employee_available(employee_id, day, 1), available)
+                self.assertEqual(service.is_available(employee_id, day, 1), available)
                 self.assertEqual(
-                    service.is_employee_available(employee_id, day, 1, snapshot=snapshot),
+                    service.is_available(employee_id, day, 1, snapshot=snapshot),
                     available,
                 )
+    def logout(self):
+        csrf_token = self.get_csrf_token()
+        return self.client.post("/logout", data={"csrf_token": csrf_token})
 
     def read_rows(self, query, parameters=()):
         connection = sqlite3.connect(self.database_path)
@@ -550,6 +565,7 @@ class AvailabilityTests(unittest.TestCase):
             saved_event,
             {
                 "id": 1,
+                "availabilityId": 1,
                 "title": "Morning Shift",
                 "startTime": "08:00",
                 "endTime": "12:00",
@@ -561,6 +577,7 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(
             {
                 "id": None,
+                "availabilityId": None,
                 "title": "Morning Shift",
                 "startTime": "08:00",
                 "endTime": "12:00",
@@ -636,11 +653,13 @@ class AvailabilityTests(unittest.TestCase):
         start = date.today()
         end = start + timedelta(days=1)
         csrf_token = self.set_csrf_token()
-        response = self.client.post(
-            "/api/time-off-requests",
-            json={"start_date": start.isoformat(), "end_date": end.isoformat(), "employee_id": 202},
-            headers={"X-CSRF-Token": csrf_token},
-        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            response = self.client.post(
+                "/api/time-off-requests",
+                json={"start_date": start.isoformat(), "end_date": end.isoformat(), "employee_id": 202},
+                headers={"X-CSRF-Token": csrf_token},
+            )
 
         self.assertEqual(response.status_code, 201)
         events = response.get_json()["background_events"]
@@ -924,7 +943,7 @@ class AvailabilityTests(unittest.TestCase):
             [1, 4, 3],
         )
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login_administrator()
         page = self.client.get("/time-off-all?show_cancelled=1")
         self.assertEqual(page.status_code, 200)
@@ -1016,13 +1035,13 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(b"Page 2 of 2", self.client.get(
             "/time-off-all?page=999&page_size=100").data)
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login()
         page = self.client.get("/time-off-all?page=2&page_size=100")
         self.assertIn(b"Page 2 of 2 (105 requests)", page.data)
         self.assertNotIn(b"David Example", page.data)
 
-        self.client.get("/logout")
+        self.assertEqual(self.logout().status_code, 302)
         self.login_administrator()
         page = self.client.get("/time-off-all?search=bob")
         self.assertIn(b"Page 1 of 1 (1 requests)", page.data)
@@ -1120,7 +1139,7 @@ class AvailabilityTests(unittest.TestCase):
         self.login()
         csrf_token = self.set_csrf_token()
         self.assertEqual(self.client.patch("/api/time-off-requests/1", json={"status": "Approved"}, headers={"X-CSRF-Token": csrf_token}).status_code, 403)
-        self.client.get("/logout")
+        self.logout()
         self.login_manager()
         csrf_token = self.set_csrf_token()
         self.assertEqual(self.client.patch("/api/time-off-requests/2", json={"status": "Approved"}, headers={"X-CSRF-Token": csrf_token}).status_code, 403)
@@ -1169,7 +1188,7 @@ class AvailabilityTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(b'id="newTimeOffButton"', response.data)
                 self.assertIn(b'id="timeOffModal"', response.data)
-                self.client.get("/logout")
+                self.logout()
 
     def test_time_off_button_is_hidden_on_another_employees_availability(self):
         for login in (self.login_manager, self.login_administrator):
@@ -1180,7 +1199,7 @@ class AvailabilityTests(unittest.TestCase):
                 self.assertNotIn(b'id="newTimeOffButton"', response.data)
                 self.assertNotIn(b'id="timeOffModal"', response.data)
                 self.assertIn(b'id="calendar"', response.data)
-                self.client.get("/logout")
+                self.logout()
 
     def test_create_time_off_request_uses_current_user_for_submission(self):
         self.login_manager()
@@ -1314,16 +1333,16 @@ class AvailabilityTests(unittest.TestCase):
             [(1,)],
         )
 
-    def test_is_employee_available_uses_workday_shift_and_availability(self):
+    def test_is_available_uses_workday_shift_and_availability(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
         # Employee 202 on Tuesday shift 2 has availability=1, should return True
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
         # Employee 101 on Tuesday shift 1 has availability=2 (unknown), should return True with new schema
-        self.assertTrue(service.is_employee_available(101, tuesday_date, 1))
-        # A missing record defaults to available.
-        self.assertTrue(service.is_employee_available(101, tuesday_date, 2))
+        self.assertTrue(service.is_available(101, tuesday_date, 1))
+        # Employee 101 on Tuesday shift 2 has no record, so defaults to available.
+        self.assertTrue(service.is_available(101, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1333,7 +1352,7 @@ class AvailabilityTests(unittest.TestCase):
         connection.commit()
         connection.close()
         # After setting availability to 0 (unavailable), should return False
-        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+        self.assertFalse(service.is_available(202, tuesday_date, 2))
 
         connection = sqlite3.connect(self.database_path)
         connection.execute(
@@ -1343,9 +1362,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.commit()
         connection.close()
         # After setting availability to 2 (unknown), should return True with new schema
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_false_when_employee_has_approved_time_off(self):
+    def test_is_available_returns_false_when_employee_has_approved_time_off(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1362,9 +1381,21 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, but has approved time-off, should return False
-        self.assertFalse(service.is_employee_available(202, tuesday_date, 2))
+        self.assertFalse(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_pending(self):
+    def test_is_available_without_row_respects_approved_time_off(self):
+        service, conn = self.get_service()
+        conn.execute(
+            "INSERT INTO TimeOffRequests(employee_id, start_date, end_date, status) "
+            "VALUES (?, ?, ?, ?)",
+            (101, "2026-11-23", "2026-11-25", "Approved"),
+        )
+        conn.commit()
+
+        self.assertFalse(service.is_available(101, "2026-11-24", 2))
+        self.assertTrue(service.is_available(101, "2026-11-26", 2))
+
+    def test_is_available_returns_true_when_time_off_is_pending(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1381,9 +1412,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, pending time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_denied(self):
+    def test_is_available_returns_true_when_time_off_is_denied(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1400,9 +1431,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, denied time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_returns_true_when_time_off_is_cancelled(self):
+    def test_is_available_returns_true_when_time_off_is_cancelled(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1419,9 +1450,9 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, cancelled time-off does not block availability
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
-    def test_is_employee_available_ignores_time_off_for_other_employees(self):
+    def test_is_available_ignores_time_off_for_other_employees(self):
         service, _ = self.get_service()
         tuesday_date = "2026-11-24"
 
@@ -1438,7 +1469,7 @@ class AvailabilityTests(unittest.TestCase):
         connection.close()
 
         # Employee 202 is available on Tuesday shift 2, employee 101's time-off should not affect them
-        self.assertTrue(service.is_employee_available(202, tuesday_date, 2))
+        self.assertTrue(service.is_available(202, tuesday_date, 2))
 
     def test_update_availability_converts_utc_timestamps_to_local_workday(self):
         connection = sqlite3.connect(self.database_path)
@@ -1594,20 +1625,46 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn(b'id="availableButton"', response.data)
         self.assertIn(b'id="busyButton"', response.data)
 
-    def test_availability_route_creates_then_updates_calendar_event(self):
+    def test_availability_route_posts_new_event_then_puts_availability_change(self):
         self.login()
 
         csrf_token = self.set_csrf_token()
-        created = self.client.post("/availability/101", json=self.calendar_event(), headers={"X-CSRF-Token": csrf_token})
+        created = self.client.post(
+            "/availability/101",
+            json=self.calendar_event(availability=0),
+            headers={"X-CSRF-Token": csrf_token},
+        )
 
-        self.assertEqual(created.status_code, 200)
+        self.assertEqual(created.status_code, 201)
         availability_id = created.get_json()["id"]
         self.assertEqual(availability_id, 3)
 
-        csrf_token = self.set_csrf_token()
-        updated = self.client.post(
+        repeated_post = self.client.post(
             "/availability/101",
-            json=self.calendar_event(id=availability_id, availability=2),
+            json=self.calendar_event(availability=1),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+        self.assertEqual(repeated_post.status_code, 409)
+        self.assertEqual(repeated_post.get_json()["status"], "error")
+        post_with_id = self.client.post(
+            "/availability/101",
+            json=self.calendar_event(id=availability_id, availability=1),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+        self.assertEqual(post_with_id.status_code, 400)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT availability FROM EmployeeAvailability "
+                "WHERE employee_availability_id = ?",
+                (availability_id,),
+            ),
+            [(0,)],
+        )
+
+        csrf_token = self.set_csrf_token()
+        updated = self.client.put(
+            "/availability/101",
+            json=self.calendar_event(id=availability_id, availability=1),
             headers={"X-CSRF-Token": csrf_token},
         )
 
@@ -1620,8 +1677,20 @@ class AvailabilityTests(unittest.TestCase):
                 "WHERE employee_availability_id = ?",
                 (availability_id,),
             ),
-            [(2,)],
+            [(1,)],
         )
+
+    def test_availability_route_put_requires_existing_availability_id(self):
+        self.login()
+
+        response = self.client.put(
+            "/availability/101",
+            json=self.calendar_event(),
+            headers={"X-CSRF-Token": self.set_csrf_token()},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["status"], "error")
 
     # ==========================================
     # Rollback Tests
@@ -1646,8 +1715,79 @@ class AvailabilityTests(unittest.TestCase):
         
         with self.assertRaises(Exception):
             service.get_availability_by_employee(101)
-        
+
         self.assertTrue(rollback_called, "Rollback should be called on database error")
+
+    def test_get_weekly_grid_rolls_back_prior_inserts_on_later_error(self):
+        service, conn = self.get_service()
+        original_create = service.availability_repository.create_availability
+        initial_rows = conn.execute(
+            "SELECT employee_id, shift_id, workday_id, availability "
+            "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+        ).fetchall()
+        create_calls = 0
+
+        def fail_on_second_create(*args, **kwargs):
+            nonlocal create_calls
+            create_calls += 1
+            if create_calls == 2:
+                raise sqlite3.OperationalError("Simulated database error")
+            return original_create(*args, **kwargs)
+
+        service.availability_repository.create_availability = fail_on_second_create
+
+        with self.assertRaises(ValidationError):
+            service.get_weekly_grid(101)
+
+        self.assertEqual(create_calls, 2)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT employee_id, shift_id, workday_id, availability "
+                "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+            ),
+            [tuple(row) for row in initial_rows],
+        )
+
+    def test_replace_weekly_grid_rolls_back_deletions_and_inserts_on_error(self):
+        service, conn = self.get_service()
+        conn.execute(
+            "INSERT INTO EmployeeAvailability "
+            "(employee_id, shift_id, workday_id, availability) VALUES (202, 1, 3, 1)"
+        )
+        conn.commit()
+        initial_rows = conn.execute(
+            "SELECT employee_id, shift_id, workday_id, availability "
+            "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+        ).fetchall()
+        original_create = service.availability_repository.create_availability
+        create_calls = 0
+
+        def fail_on_second_create(*args, **kwargs):
+            nonlocal create_calls
+            create_calls += 1
+            if create_calls == 2:
+                raise sqlite3.OperationalError("Simulated database error")
+            return original_create(*args, **kwargs)
+
+        service.availability_repository.create_availability = fail_on_second_create
+
+        with self.assertRaises(InvalidStateError):
+            service.replace_weekly_grid(
+                101,
+                [
+                    {"workday_id": 1, "shift_id": 1, "availability": 1},
+                    {"workday_id": 3, "shift_id": 1, "availability": 0},
+                ],
+            )
+
+        self.assertEqual(create_calls, 2)
+        self.assertEqual(
+            self.read_rows(
+                "SELECT employee_id, shift_id, workday_id, availability "
+                "FROM EmployeeAvailability ORDER BY employee_id, shift_id, workday_id"
+            ),
+            [tuple(row) for row in initial_rows],
+        )
 
     def test_decide_time_off_rolls_back_on_database_error(self):
         """Verify rollback is called when updating time-off status fails"""
@@ -1983,7 +2123,7 @@ class AvailabilityTests(unittest.TestCase):
         )
 
         self.assertEqual(invalid.status_code, 400)
-        self.assertEqual(invalid.get_json()["error"]["code"], "VALIDATION_ERROR")
+        self.assertEqual(invalid.get_json()["status"], "error")
         self.assertEqual(other_employees_record.status_code, 403)
         self.assertEqual(
             self.read_rows(
@@ -2047,6 +2187,35 @@ class AvailabilityTests(unittest.TestCase):
             except Exception:
                 pass
 
+    def test_employee_navbar_opens_availability_selector(self):
+        self.login()
+
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        link = re.search(rb'<a href="([^"]+)">Availability</a>', dashboard.data)
+        self.assertIsNotNone(link)
+        self.assertEqual(link.group(1), b"/availability")
+
+        response = self.client.get(link.group(1).decode())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"View My Availability", response.data)
+        self.assertIn(b'action="/availability/101"', response.data)
+        self.assertIn(b"View Time Off", response.data)
+        self.assertNotIn(b"View an Employee", response.data)
+
+    def test_manager_and_administrator_navbar_opens_availability_selector(self):
+        for login in (self.login_manager, self.login_administrator):
+            with self.subTest(role=login.__name__):
+                login()
+                dashboard = self.client.get("/dashboard")
+                self.assertEqual(dashboard.status_code, 200)
+                self.assertIn(b'<a href="/availability">Availability</a>', dashboard.data)
+                response = self.client.get("/availability")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"View an Employee", response.data)
+                with self.client.session_transaction() as session:
+                    session.clear()
+
     def test_manager_availability_selector_lists_only_associates(self):
         self.login_manager()
 
@@ -2076,7 +2245,7 @@ class AvailabilityTests(unittest.TestCase):
         created = self.client.post(
             "/availability/203", json=self.calendar_event(), headers={"X-CSRF-Token": self.set_csrf_token()}
         )
-        self.assertEqual(created.status_code, 200)
+        self.assertEqual(created.status_code, 201)
         self.assertEqual(
             self.read_rows(
                 "SELECT employee_id FROM EmployeeAvailability "

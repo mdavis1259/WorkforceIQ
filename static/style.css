@@ -72,6 +72,21 @@ body {
 
 .navbar-logout {
     margin-left: 5px;
+    color: white;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.navbar form {
+    margin: 0;
+}
+
+.navbar-logout:hover {
+    opacity: 0.8;
 }
 
 /* ==========================

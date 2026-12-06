@@ -49,7 +49,7 @@ class UserService:
         self.repository = repository
 
 
-    def get_user_by_id(self, userid):
+    def get_user(self, userid):
         """
         Retrieve a user account by its unique ID.
 
@@ -64,7 +64,7 @@ class UserService:
             User account data or None if the user
             does not exist.
         """
-        return self.repository.get_user_by_id(userid)
+        return self.repository.get_user(userid)
 
 
     def get_user_by_username(self, username):
@@ -108,7 +108,8 @@ class UserService:
         system_role_id,
         employee_id,
         password_hash=None,
-        force_password_reset=True
+        force_password_reset=True,
+        commit=True,
     ):
         """
         Create a WorkforceIQ user account.
@@ -157,7 +158,7 @@ class UserService:
             force_password_reset=force_password_reset
         )
 
-        created_user = self.repository.create_user(user)
+        created_user = self.repository.create_user(user, commit=commit)
 
         return created_user, temporary_password
 
@@ -196,7 +197,7 @@ class UserService:
                 {"field": "employee_id", "issue": "Employee association is required."}
             ])
 
-        existing_user = self.get_user_by_id(user.userid)
+        existing_user = self.get_user(user.userid)
 
         if existing_user is None:
             raise NotFoundError("User not found.")
@@ -227,7 +228,7 @@ class UserService:
                 {"field": "system_role_id", "issue": "Invalid system role."}
             ])
 
-        user = self.get_user_by_id(userid)
+        user = self.get_user(userid)
 
         if user is None:
             raise NotFoundError("User not found.")
@@ -241,7 +242,7 @@ class UserService:
         """
         Require a user to reset their password.
         """
-        user = self.get_user_by_id(userid)
+        user = self.get_user(userid)
 
         if user is None:
             raise NotFoundError("User not found.")
@@ -271,7 +272,7 @@ class UserService:
                 {"field": "password_hash", "issue": "Password hash is required."}
             ])
 
-        user = self.get_user_by_id(userid)
+        user = self.get_user(userid)
 
         if user is None:
             raise NotFoundError("User not found.")
@@ -280,7 +281,7 @@ class UserService:
 
         self.repository.set_force_password_reset(userid, False)
 
-        return self.get_user_by_id(userid)
+        return self.get_user(userid)
 
     def deactivate_user(self, userid):
         """
@@ -297,7 +298,7 @@ class UserService:
             Updated User object.
         """
 
-        user = self.get_user_by_id(userid)
+        user = self.get_user(userid)
 
         if user is None:
             raise NotFoundError("User not found.")
@@ -310,4 +311,3 @@ class UserService:
         # records remain valid.
         return self.repository.deactivate_user(userid)
     
-

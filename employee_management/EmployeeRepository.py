@@ -1,17 +1,17 @@
 """Data layer for the Employee Management module (SDS section 4).
 
 This is the ONLY place that contains SQL for Employees, Qualifications and
-EmployeeQualifications. Every query is parameterized. Methods return plain
-dictionaries; the service layer turns them into Employee objects.
+EmployeeQualifications. Every query is parameterized. Employee, role, and
+qualification records are returned as dataclass objects.
 
 The repository never commits. The service decides when a transaction ends.
 """
 
+import sqlite3
 
-def _rows(cursor):
-    """Convert the cursor's rows into a list of dictionaries."""
-    names = [column[0] for column in cursor.description]
-    return [dict(zip(names, row)) for row in cursor.fetchall()]
+from employee_management.Employee import Employee
+from employee_management.Qualifications import Qualification
+from employee_management.Roles import Role
 
 
 class EmployeeRepository:
@@ -24,6 +24,32 @@ class EmployeeRepository:
 
     def rollback(self):
         self.conn.rollback()
+
+    # ----- convert to object --------------------------------------------------
+    def row_to_employee(self, row):
+        return Employee(
+            employee_id=row["employee_id"],
+            first_name=row["first_name"],
+            last_name=row["last_name"],
+            role_id=row["role_id"],
+            hourly_rate=row["hourly_rate"],
+            max_hours_per_week=row["max_hours_per_week"],
+            preferred_hours_per_week=row["preferred_hours_per_week"],
+            active=bool(row["active"]),
+        )
+
+    def row_to_role(self, row):
+        return Role(
+            role_id=row["role_id"],
+            role_name=row["role_name"],
+            system_role_id=row["system_role_id"],
+        )
+
+    def row_to_qualification(self, row):
+        return Qualification(
+            qualification_id=row["qualification_id"],
+            qualification_name=row["qualification_name"],
+        )
 
     # ----- employees ----------------------------------------------
     def list_employees(self, search=None, include_inactive=False):
@@ -58,7 +84,8 @@ class EmployeeRepository:
             sql += " WHERE " + " AND ".join(conditions)
         sql += " ORDER BY e.last_name, e.first_name, e.employee_id"
         cursor = self.conn.execute(sql, params)
-        return _rows(cursor)
+        cursor.row_factory = sqlite3.Row
+        return [self.row_to_employee(row) for row in cursor.fetchall()]
 
     def get_employee(self, employee_id):
         cursor = self.conn.execute(
@@ -69,8 +96,9 @@ class EmployeeRepository:
             """,
             (employee_id,),
         )
-        rows = _rows(cursor)
-        return rows[0] if rows else None
+        cursor.row_factory = sqlite3.Row
+        rows = cursor.fetchall()
+        return self.row_to_employee(rows[0]) if rows else None
 
     def get_employees_by_role(self, role_id):
         cursor = self.conn.execute(
@@ -80,8 +108,9 @@ class EmployeeRepository:
             """,
             (role_id,)
         )
+        cursor.row_factory = sqlite3.Row
         rows = cursor.fetchall()
-        return rows if rows else None
+        return [self.row_to_employee(row) for row in rows] if rows else None
 
     def insert_employee(self, data):
         cursor = self.conn.execute(
@@ -119,6 +148,15 @@ class EmployeeRepository:
         return cursor.rowcount > 0
 
     # ----- roles --------------------------------------------------
+    def create_role(self, role_name, system_role_id, cursor=None):
+        if cursor is None:
+            cursor = self.conn.cursor()
+        cursor.execute(
+            "INSERT INTO Roles (role_name, system_role_id) VALUES (?, ?)",
+            (role_name, system_role_id),
+        )
+        return cursor.lastrowid
+    
     def role_exists(self, role_id):
         cursor = self.conn.execute(
             "SELECT 1 FROM Roles WHERE role_id = ?", (role_id,)
@@ -132,21 +170,30 @@ class EmployeeRepository:
             "SELECT role_id, role_name, system_role_id "
             "FROM Roles ORDER BY role_name"
         )
-        return _rows(cursor)
+        cursor.row_factory = sqlite3.Row
+        return [self.row_to_role(row) for row in cursor.fetchall()]
 
     def get_role_name_by_role_id(self, role_id):
         cursor = self.conn.execute(
             "SELECT role_name FROM roles WHERE role_id = ?", (role_id,)
         )
         row = cursor.fetchone()
-        return row["role_name"] if row is not None else None
+        return row[0] if row is not None else None
+
+    def get_role_by_name(self, role_name):
+        cursor = self.conn.execute(
+            "SELECT * FROM Roles WHERE role_name = ?", (role_name,)
+        )
+        cursor.row_factory = sqlite3.Row
+        row = cursor.fetchone()
+        return self.row_to_role(row) if row is not None else None
 
     def get_system_role_id(self, role_id):
         cursor = self.conn.execute(
             "SELECT system_role_id FROM Roles WHERE role_id = ?", (role_id,)
         )
         row = cursor.fetchone()
-        return row["system_role_id"] if row is not None else None
+        return row[0] if row is not None else None
 
     # ----- qualifications -----------------------------------------
     def list_qualifications(self):
@@ -154,7 +201,8 @@ class EmployeeRepository:
             "SELECT qualification_id, qualification_name "
             "FROM Qualifications ORDER BY qualification_name"
         )
-        return _rows(cursor)
+        cursor.row_factory = sqlite3.Row
+        return [self.row_to_qualification(row) for row in cursor.fetchall()]
 
     def existing_qualification_ids(self, ids):
         """Return the subset of ids that exist in Qualifications."""

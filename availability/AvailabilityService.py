@@ -161,6 +161,15 @@ class AvailabilityService:
     # ==========================================
 
     def get_weekly_grid(self, employee_id):
+        try:
+            availabilities = self._get_weekly_grid(employee_id)
+            self.availability_repository.commit()
+            return availabilities
+        except Exception:
+            self.availability_repository.rollback()
+            raise
+
+    def _get_weekly_grid(self, employee_id):
         """Get weekly availability grid for an employee.
         Returns list of dicts: {workday_id, shift_id, available}"""
         if self.employee_service.get_employee(employee_id) is None:
@@ -187,10 +196,8 @@ class AvailabilityService:
                         avail = self.availability_repository.create_availability(
                             employee_id, shift.shift_id, workday_id, 2, cursor
                         )
-                        self.availability_repository.commit()
                         availabilities.append(avail)
                     except sqlite3.Error as e:
-                        self.availability_repository.rollback()
                         self._convert_db_error(e, "creating default availability entry")
                 else:
                     availabilities.append(avail)
@@ -252,7 +259,7 @@ class AvailabilityService:
             return False
         return True
 
-    def update_availability(self, data, employee_id):
+    def update_availability(self, data, employee_id, *, create_only=False):
         """Update availability row to match new data provided by the user."""
         if not isinstance(data, dict):
             raise ValidationError([{"field": "body", "issue": "Request body must be a JSON object"}])
@@ -277,6 +284,19 @@ class AvailabilityService:
         workday_id = start.isoweekday()
         
         employee_availability_id = self._validate_employee_availability_id(data.get("id"))
+        if create_only:
+            if employee_availability_id is not None:
+                raise ValidationError([{"field": "id", "issue": "must not be provided when creating availability"}])
+            try:
+                existing = self.availability_repository.get_matching_availability(
+                    employee_id, workday_id, shift_id
+                )
+            except sqlite3.Error as e:
+                self._convert_db_error(e, "checking for existing availability")
+            if existing is not None:
+                raise ConflictError("Availability already exists; use PUT to change it")
+            return self.create_availability(employee_id, shift_id, workday_id, availability)
+
         if employee_availability_id is None:
             return self.create_availability(employee_id, shift_id, workday_id, availability)
 
@@ -335,7 +355,7 @@ class AvailabilityService:
                 continue
             if employee.employee_id is None:
                 raise InvalidStateError("Employee ID is missing")
-            if self.is_employee_available(employee.employee_id, workday_id, shift_id):
+            if self.is_available(employee.employee_id, workday_id, shift_id):
                 available_employees.append(employee)
         return available_employees
 
@@ -391,9 +411,10 @@ class AvailabilityService:
         
         start, end = self._extract_time_off_dates(data)
         self._validate_time_off_date_range(start, end)
+        start_date, end_date = start.isoformat(), end.isoformat()
 
         try:
-            if self.availability_repository.check_time_off_overlap(employee_id, start, end):
+            if self.availability_repository.check_time_off_overlap(employee_id, start_date, end_date):
                 raise ConflictError("Dates overlap an existing time-off request")
         except sqlite3.Error as e:
             self.availability_repository.rollback()
@@ -401,7 +422,7 @@ class AvailabilityService:
 
         try:
             time_off = self.availability_repository.create_time_off_request(
-                employee_id, start, end
+                employee_id, start_date, end_date
             )
         except sqlite3.Error as e:
             self.availability_repository.rollback()
@@ -508,7 +529,7 @@ class AvailabilityService:
             by_employee.setdefault(entry.employee_id, entry)
         return AvailabilitySnapshot(day, shift_id, by_employee, time_off)
 
-    def is_employee_available(self, employee_id, date, shift_id, *, snapshot=None):
+    def is_available(self, employee_id, date, shift_id, *, snapshot=None):
         """Check if employee is available for a specific workday and shift."""
         try:
             # date is in iso format
@@ -524,7 +545,7 @@ class AvailabilityService:
                 overlaps_time_off = employee_id in snapshot.time_off_employee_ids
         except sqlite3.Error as e:
             self._convert_db_error(e, "retrieving availability for employee")
-            
+
         if availability_obj is None:
             return not overlaps_time_off
         if availability_obj.availability is None:
@@ -554,6 +575,7 @@ class AvailabilityService:
                 if avail is None:
                     events.append({
                         'id': None,
+                        'availabilityId': None,
                         'title': shift.shift_name,
                         'startTime': self._as_calendar_time(shift.start_time),
                         'endTime': self._as_calendar_time(shift.end_time),
@@ -576,6 +598,7 @@ class AvailabilityService:
                 
             events.append({
                 'id': item.employee_availability_id,
+                'availabilityId': item.employee_availability_id,
                 'title': shift_name,
                 'startTime': self._as_calendar_time(shift_start_time),
                 'endTime': self._as_calendar_time(shift_end_time),
@@ -697,6 +720,9 @@ class AvailabilityService:
     #==========================================
     # HELPER FUNCTIONS FOR SCHEDULING
     #==========================================
+    def list_shifts(self):
+        return self.availability_repository.list_shifts()
+    
     def get_shift_name_by_id(self,shift_id):
         return self.availability_repository.get_shift_name(shift_id)
 

@@ -14,7 +14,11 @@ Tests verify:
 """
 
 import unittest
+import os
+import sqlite3
+import tempfile
 from dataclasses import fields
+from forecasting.ForecastRepository import ForecastRepository
 from forecasting.ForecastService import ForecastService
 from shared.exceptions import InsufficientHistoryError
 
@@ -26,6 +30,14 @@ class MockForecastRepository:
 
     def __init__(self):
         self.saved_forecasts = []
+        self.commits = 0
+        self.rollbacks = 0
+
+    def commit(self):
+        self.commits += 1
+
+    def rollback(self):
+        self.rollbacks += 1
 
     def get_demand_history(self):
         history = []
@@ -52,7 +64,8 @@ class MockForecastRepository:
             projected_sales_high,
             required_labor_hours,
             labor_budget,
-            status="Draft"
+            status="Draft",
+            commit=True,
     ):
         self.saved_forecasts.append({
             "forecast_date": forecast_date,
@@ -203,6 +216,14 @@ class ForecastServiceTests(unittest.TestCase):
 
             def __init__(self):
                 self.saved = []
+                self.commits = 0
+                self.rollbacks = 0
+
+            def commit(self):
+                self.commits += 1
+
+            def rollback(self):
+                self.rollbacks += 1
 
             def get_forecast_by_date(self, forecast_date):
                 return None
@@ -227,7 +248,8 @@ class ForecastServiceTests(unittest.TestCase):
                 projected_sales_high,
                 required_labor_hours,
                 labor_budget,
-                status="Draft"
+                status="Draft",
+                commit=True,
             ):
                 self.saved.append(
                     forecast_date
@@ -246,6 +268,12 @@ class ForecastServiceTests(unittest.TestCase):
 
     def test_insufficient_history_raises_error(self):
         class MockForecastRepository:
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
             def get_demand_history(self):
                 return [{ "sales_amount": 4500}] * 10
 
@@ -255,6 +283,103 @@ class ForecastServiceTests(unittest.TestCase):
             InsufficientHistoryError
         ):
             service.generate_draft_forecast()
+
+
+class ForecastTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_directory = tempfile.TemporaryDirectory()
+        self.database_path = os.path.join(self.temp_directory.name, "forecast.db")
+        self.connection = sqlite3.connect(self.database_path)
+        self.connection.row_factory = sqlite3.Row
+        self.connection.executescript(
+            """
+            CREATE TABLE DemandHistory (
+                demand_id INTEGER PRIMARY KEY,
+                demand_date TEXT NOT NULL,
+                sales_amount REAL NOT NULL
+            );
+            CREATE TABLE Forecasts (
+                forecast_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                forecast_date TEXT NOT NULL UNIQUE,
+                projected_sales REAL NOT NULL,
+                projected_sales_low REAL NOT NULL,
+                projected_sales_high REAL NOT NULL,
+                required_labor_hours REAL,
+                labor_budget REAL NOT NULL,
+                labor_percent REAL NOT NULL DEFAULT 18.0,
+                uncertainty REAL NOT NULL DEFAULT 1.0,
+                status TEXT NOT NULL DEFAULT 'Draft'
+            );
+            """
+        )
+        self.connection.executemany(
+            "INSERT INTO DemandHistory(demand_date, sales_amount) VALUES (?, ?)",
+            [(f"2026-01-{(index % 28) + 1:02d}", 4500 + index * 10)
+             for index in range(56)],
+        )
+        self.connection.commit()
+        self.service = ForecastService(ForecastRepository(self.connection))
+
+    def tearDown(self):
+        self.connection.close()
+        self.temp_directory.cleanup()
+
+    def test_generate_forecast_rolls_back_earlier_inserts_on_later_error(self):
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_second_forecast
+            BEFORE INSERT ON Forecasts
+            WHEN NEW.forecast_date = '2026-12-05'
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated database error');
+            END;
+            """
+        )
+        self.connection.commit()
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.service.generate_forecast(
+                start_date="2026-12-04",
+                horizon_days=3,
+            )
+
+        self.assertEqual(
+            self.connection.execute("SELECT COUNT(*) FROM Forecasts").fetchone()[0],
+            0,
+        )
+
+    def test_recalculate_draft_forecasts_restores_old_rows_on_generation_error(self):
+        self.connection.execute(
+            """
+            INSERT INTO Forecasts (
+                forecast_date, projected_sales, projected_sales_low,
+                projected_sales_high, required_labor_hours, labor_budget,
+                status
+            ) VALUES ('2026-11-01', 100, 90, 110, 2, 18, 'Draft')
+            """
+        )
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_forecast_insert
+            BEFORE INSERT ON Forecasts
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulated database error');
+            END;
+            """
+        )
+        self.connection.commit()
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.service.recalculate_draft_forecasts(18.0, 1.0)
+
+        rows = self.connection.execute(
+            "SELECT forecast_date, projected_sales, status FROM Forecasts"
+        ).fetchall()
+        self.assertEqual(
+            [tuple(row) for row in rows],
+            [("2026-11-01", 100.0, "Draft")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

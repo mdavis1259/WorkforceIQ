@@ -3,9 +3,10 @@
 Other modules call EmployeeService only. They never read the Employees,
 Roles, Qualifications or EmployeeQualifications tables directly.
 """
-from dataclasses import dataclass
+from dataclasses import asdict, replace
 from decimal import Decimal, InvalidOperation
 
+from employee_management.Employee import Employee
 from shared.exceptions import NotFoundError, ValidationError
 
 MAX_NAME_LENGTH = 50
@@ -16,38 +17,6 @@ DEFAULT_MAX_HOURS = 40
 DEFAULT_PREFERRED_HOURS = 32
 
 
-@dataclass(frozen=True)
-class Employee:
-    """Read-only employee object (SDS section 8.7)."""
-
-    employee_id: int
-    first_name: str
-    last_name: str
-    role_id: int
-    hourly_rate: float
-    max_hours_per_week: int
-    preferred_hours_per_week: int
-    active: bool
-    qualification_ids: tuple = ()
-
-    def to_dict(self, include_rate=True):
-        """Dictionary for JSON responses. The hourly rate is hidden from
-        the Employee role, so callers pass include_rate=False for them."""
-        data = {
-            "employee_id": self.employee_id,
-            "first_name": self.first_name,
-            "last_name": self.last_name,
-            "role_id": self.role_id,
-            "max_hours_per_week": self.max_hours_per_week,
-            "preferred_hours_per_week": self.preferred_hours_per_week,
-            "active": self.active,
-            "qualification_ids": list(self.qualification_ids),
-        }
-        if include_rate:
-            data["hourly_rate"] = self.hourly_rate
-        return data
-
-
 class EmployeeService:
     def __init__(self, repository):
         self.repository = repository
@@ -55,39 +24,53 @@ class EmployeeService:
     # ----- reads --------------------------------------------------
     def list_employees(self, search=None, include_inactive=False):
         search = (search or "").strip() or None
-        rows = self.repository.list_employees(search, include_inactive)
+        employees = self.repository.list_employees(search, include_inactive)
         links = self.repository.get_all_qualification_ids()
-        return [self._to_employee(row, links.get(row["employee_id"], []))
-                for row in rows]
+        return [self._to_employee(employee, links.get(employee.employee_id, []))
+                for employee in employees]
 
     def get_employee(self, employee_id):
-        row = self.repository.get_employee(employee_id)
-        if row is None:
+        employee = self.repository.get_employee(employee_id)
+        if employee is None:
             raise NotFoundError(f"Employee {employee_id} was not found.")
         qualification_ids = self.repository.get_qualification_ids(employee_id)
-        return self._to_employee(row, qualification_ids)
+        return self._to_employee(employee, qualification_ids)
 
     def get_employees_by_role(self, role_id):
-        rows = self.repository.get_employees_by_role(role_id)
-        if rows is None:
+        employees = self.repository.get_employees_by_role(role_id)
+        if employees is None:
             return []
-        return[self._to_employee(row, self.repository.get_qualification_ids(row["employee_id"])) for row in rows]
+        return [
+            self._to_employee(
+                employee, self.repository.get_qualification_ids(employee.employee_id)
+            )
+            for employee in employees
+        ]
 
     def list_roles(self):
-        return self.repository.list_roles()
+        return [asdict(role) for role in self.repository.list_roles()]
 
     def get_role_name_by_role_id(self, role_id):
         return self.repository.get_role_name_by_role_id(role_id)
 
+    def get_role_by_name(self, role_name):
+        role = self.repository.get_role_by_name(role_name)
+        return asdict(role) if role is not None else None
+
     def list_qualifications(self):
-        return self.repository.list_qualifications()
+        return [asdict(qualification)
+                for qualification in self.repository.list_qualifications()]
+
+    def has_qualification(self, employee_id, role_id):
+        qualification_ids = self.repository.get_qualification_ids(employee_id)
+        return role_id in qualification_ids
 
     def get_system_role(self, employee_id):
         employee = self.get_employee(employee_id)
-        return employee.system_role_id if employee else None
+        return self.repository.get_system_role_id(employee.role_id) if employee else None
 
     # ----- writes -------------------------------------------------
-    def create_employee(self, data):
+    def create_employee(self, data, commit=True):
         """Create an employee. data may include qualification_ids."""
         clean = self._validate(data)
         qualification_ids = self._validate_qualification_ids(
@@ -96,7 +79,8 @@ class EmployeeService:
         try:
             employee_id = self.repository.insert_employee(clean)
             self.repository.replace_qualifications(employee_id, qualification_ids)
-            self.repository.commit()
+            if commit:
+                self.repository.commit()
         except Exception:
             self.repository.rollback()
             raise
@@ -151,24 +135,25 @@ class EmployeeService:
             raise
         return self.get_employee(employee_id)
 
-    def get_system_role(self, employee_id):
-        employee = self.get_employee(employee_id)
-        return self.repository.get_system_role_id(employee.role_id) if employee else None
+    def create_role(self, role_name, system_role_id, commit=True):
+        try:
+            new_id = self.repository.create_role(
+                role_name=role_name,
+                system_role_id=system_role_id
+            )
+            
+        except Exception:
+            self.repository.rollback()
+            raise
+
+        if commit:
+            self.repository.commit()
+        return new_id
 
     # ----- helpers ------------------------------------------------
     @staticmethod
-    def _to_employee(row, qualification_ids):
-        return Employee(
-            employee_id=row["employee_id"],
-            first_name=row["first_name"],
-            last_name=row["last_name"],
-            role_id=row["role_id"],
-            hourly_rate=row["hourly_rate"],
-            max_hours_per_week=row["max_hours_per_week"],
-            preferred_hours_per_week=row["preferred_hours_per_week"],
-            active=bool(row["active"]),
-            qualification_ids=tuple(qualification_ids),
-        )
+    def _to_employee(employee: Employee, qualification_ids) -> Employee:
+        return replace(employee, qualification_ids=tuple(qualification_ids))
 
     def _validate(self, data):
         """Check the SDS section 8.7 rules. Returns cleaned values or

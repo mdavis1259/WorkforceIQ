@@ -95,9 +95,9 @@ class UserManagementTests(unittest.TestCase):
     # REPOSITORY TESTS
     # ==================================
 
-    def test_get_user_by_id_returns_user(self):
+    def test_get_user_returns_user(self):
 
-        user = self.repository.get_user_by_id(1)
+        user = self.repository.get_user(1)
 
         self.assertEqual(
             user.username,
