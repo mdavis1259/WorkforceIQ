@@ -55,16 +55,14 @@ Please read the modules in the following way:
 - **If you are a Manager**: Read everything the Associate does, then read the `Manager View` sections as well. Read the remaining `Managers Only` Modules,  ignoring any *Italicized text* in these modules or the `Manager View` sections.
 - **If you are an Administrator**: Read everything the Manager does, but read the *Italicized portions*
 
-To access a module from the dashboard, click its blue `Open Module` button
+To access a module from the Dashboard, click its blue `Open Module` button
 
 To return to the Dashboard, click `Dashboard` on the blue bar along the top (also known as the "navigation bar")
 
 # Employee Management
 <http://localhost:5000/employees>
-[Associate View](#associate-view)
-[Manager View](#manager-view)
-## Associate View
-**Associates see this as: `Employee Directory`**
+
+## Associate View - Employee Directory
 
 If you're an Associate,  you see the directory, a table of you and your fellow employees showing
 
@@ -87,7 +85,7 @@ Your first name should be blue and clickable. Clicking it gives a summary of the
 
 > To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar
 
-## Manager View
+## Manager View - Employee Management
 
 Managers have the following changes from Associates:
 - You have a toggle to the right of the search bar that allows you to search for inactive employees (See [View](#view) below for information on Deactivating an employee)
@@ -200,11 +198,8 @@ This creates an alert that says "Delete this staffing rule?" Clicking `OK` delet
 
 # Availability Management
 http://localhost:5000/availability
-[Associate View](#associate-view-1)
-[Manager View](#manager-view-1)
 
-## Associate View
-**Associates see this as `Submit Availability`**
+## Associate View - Submit Availability
 You will see a screen with 2 boxes, each of which has a button.
 
 **My Schedule**
@@ -268,7 +263,7 @@ Above the table is the search bar and its settings. You may search via Status to
 - Click **Clear** to reset any changes you've made to the search bar settings.
 
 > To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar 
-## Manager View
+## Manager View - Availability Management
 As a manager, your options are slightly different:
 #### **My Schedule**
 This is the same calendar Associates see
@@ -316,10 +311,8 @@ Once you have selected your settings, click the `Update Forecast` button. Any un
 > To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar 
 
 # Manage Schedule
-**Employees see this as `View Schedule`**
-[Associate View](#associate-view-2)
-[Manager View](#manager-view-2)
-## Associate View
+
+## Associate View - View Schedule 
  Upon clicking on Schedule, you will see:
  #### **Week Selection:**
  Select the date for the start of the week you want to view. By default, weeks start on Monday. That day and the following 6 will be loaded into the calendar. Click `Load Week` to load this week.
@@ -327,13 +320,13 @@ Once you have selected your settings, click the `Update Forecast` button. Any un
 
 This is the calendar that will display the shifts that you are currently scheduled for. For more information on navigating a web calendar, see [Calendar Controls](#calendar-controls) in the Availability section. 
 
-> **Tip:** To see the whole week of shifts at once, click the `months` button in the 
+> **Tip:** To see the whole week of shifts at once, click the `months` button in the top right
 
-You will only see shifts that you have been scheduled for on the Calendar. To select a different week, use **Week Selection** 
+You will only see shifts that you have been scheduled for on the Calendar. To select a different week of shifts, use **Week Selection** 
 
 > To return to the [Dashboard](#dashboard), click `Dashboard` on the navigation bar 
 
-## Manager View
+## Manager View - Manage Schedule
 The Manager View has more fields
 #### **Week Selection**
 This is the same as for Associates
@@ -385,10 +378,18 @@ At the bottom, the `Cancel` button exits the popup without commiting any of the 
 # User Management
 **This Module is only available for Administrators**
 
-The User Management Page displays all the active users and their data:
+The User Management Page displays all the active users and their data in a table:
 - **Username:** The username of the user
-- **Role:** The user's level of access: Employee (or Associate), Manager, and Administrator
-- **Employee ID:** The unique ID each employee has. This associates an employee 
+- **Role:** The user's level of access: Employee (or Associate), Manager, and Administrator. To change an account role, select the new desired role from the drop down menu for that account. Then, click the `Update Role` button in the **Actions** column.
+- **Employee ID:** The unique ID each employee has. This associates an employee with an account, and only one account can be associated with a single employee.
+- **Active:** If this account is active. An active account is able to log in.
+- **Actions:** Buttons for `Update Role` and `Deactivate`. Clicking `Update Role` updates to the role set in the **Roles** column. Clicking `Deactivate` sets the user as inactive, preventing them from logging in.
+
+Above the table are 2 toggles:
+
+- `⚙ Settings`: Expands the **Create User** box. Enter a unique **Username**, an **Employee ID** corresponding to an existing employee who doesn't have an account already, select the desired **Role**, then click `Create User`. This will result in a popup with the username and automatically generated password. Click the `❐` button to copy the password to your clipboard
+> **Note:** To create an account, you will usually need to make a new Employee first. Go to [Employee Management](#manager-view---employee-management) to do so, and note the **Employee ID** of the new employee
+- A toggle box for **Show Inactive Users**. Toggling this will show all currently inactive users in the table below. Select the `Reactivate` button in the rightmost column of one of these rows to reactivate the corresponding user. This is the **only way to reactivate** a deactivated user
 
 # AI Assistant
 **This module is only available for Managers and Administrators**

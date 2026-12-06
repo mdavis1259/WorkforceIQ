@@ -368,6 +368,43 @@ class UserRouteTests(RouteTestCase):
         )
         self.assertIn(b'<span class="emp-badge">Inactive</span>', response.data)
         self.assertIn(b'.emp-inactive td { color: #888; font-style: italic; }', response.data)
+        self.assertIn(b'onclick="reactivateUser(1)"', response.data)
+        self.assertIn(b'onclick="deactivateUser(2)"', response.data)
+
+    def test_reactivate_user_preserves_account_and_rejects_unauthorized_requests(self):
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute("UPDATE Users SET active = 0 WHERE userid = 1")
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.sign_in_as_admin()
+        token = self.csrf_token()
+        response = self.client.patch("/api/users/1", data={"active": "true"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.get_json()["error"]["code"], "CSRF_FAILED")
+        response = self.client.patch(
+            "/api/users/1", data={"active": "true"}, headers={"X-CSRF-Token": token}
+        )
+        self.assertEqual(response.status_code, 200)
+
+        connection = sqlite3.connect(self.database_path)
+        try:
+            row = connection.execute(
+                "SELECT username, employee_id, system_role_id, active FROM Users WHERE userid = 1"
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(row, ("manager", 1, 2, 1))
+
+        self.client.post("/logout", data={"csrf_token": token})
+        self.sign_in()
+        response = self.client.patch(
+            "/api/users/1", data={"active": "true"},
+            headers={"X-CSRF-Token": self.csrf_token()},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_api_user_write_rejects_invalid_csrf_header(self):
         self.sign_in_as_admin()

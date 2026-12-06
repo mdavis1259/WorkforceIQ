@@ -40,6 +40,21 @@
         box-shadow: 0 2px 4px rgba(0,0,0,.08);
     }
 
+    .users-filter {
+        margin: 20px 0;
+    }
+
+    .users-filter label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+        background: white;
+        cursor: pointer;
+    }
+
     .user-created-dialog {
         width: min(440px, calc(100vw - 40px));
         padding: 24px;
@@ -124,7 +139,7 @@
 
 <hr>
 
-<p>
+<p class="users-filter">
     <label>
         <input
             type="checkbox"
@@ -212,6 +227,14 @@
                     onclick="deactivateUser({{ user.userid }})"
                 >
                     Deactivate
+                </button>
+
+                {% else %}
+
+                <button
+                    onclick="reactivateUser({{ user.userid }})"
+                >
+                    Reactivate
                 </button>
 
                 {% endif %}
@@ -349,6 +372,14 @@ async function deactivateUser(userid) {
     }
 
     await updateUser(userid, { active: "false" }, "deactivate user");
+}
+
+async function reactivateUser(userid) {
+    if (!confirm("Reactivate this user?")) {
+        return;
+    }
+
+    await updateUser(userid, { active: "true" }, "reactivate user");
 }
 
 async function updateUser(userid, fields, action) {
