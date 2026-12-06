@@ -376,21 +376,51 @@ Cancelled
 
 ## POST /api/forecasts/submit
 
-Submit historical demand data.
+Upload historical demand records used by the forecasting model.
 
 ### Authorization
 
 Manager
 
-### Status
+### Request
 
-Planned for future release.
+Multipart form upload containing a CSV file.
 
+### Required Columns
+
+- demand_date (YYYY-MM-DD)
+- sales_amount
+
+### Example CSV
+```csv
+demand_date,sales_amount
+2026-10-01,4200
+2026-10-02,4350
+2026-10-03,5200
+```
+
+### Example Response
+
+```json
+{
+  "status": "success",
+  "rows_inserted": 56
+}
+```
+
+### Validation
+
+- CSV must contain demand_date and sales_amount columns
+- demand_date must be a valid ISO date
+- sales_amount must be numeric
+- sales_amount must be greater than or equal to zero
+- Invalid uploads are rolled back and no records are imported
+  
 ---
 
 ## POST /api/forecasts/generate
 
-Generate forecast.
+Generate forecasts.
 
 ### Authorization
 
@@ -399,25 +429,47 @@ Manager
 ### Example Request
 
 ```json
-{
-  "start_date": "2026-11-09",
-  "horizon_days": 14,
-  "sales_per_labor_hour_goal": 55.0,
-  "labor_target_percent": 28.0
-}
+[
+  {
+    "start_date": "2026-11-09",
+    "horizon_days": 14,
+    "sales_per_labor_hour_goal": 55.0,
+    "labor_percent": 28.0
+  }
+]
 ```
 
 ### Example Response
 
 ```json
-{
-  "forecast_date": "2026-11-09",
-  "projected_sales": 4820.00,
-  "projected_sales_low": 4210.00,
-  "projected_sales_high": 5430.00,
-  "required_labor_hours": 87.64,
-  "labor_budget": 1349.60
-}
+[
+  {
+    "forecast_date": "2026-11-09",
+    "projected_sales": 4820.00,
+    "projected_sales_low": 4210.00,
+    "projected_sales_high": 5430.00,
+    "required_labor_hours": 87.64,
+    "labor_budget": 1349.60
+  }
+]
+```
+
+### Validation
+- horizon days must be between 1 and 28
+- sales_per_labor_hour_goal must be greater than 0
+- start_date must be a valid ISO date
+- At least 56 historical demand records must exist
+
+### Notes
+
+Required labor hours and labor budget are calculated automatically:
+
+```text
+required_labor_hours =
+  projected_sales / sales_per_labor_hour_goal
+
+labor_budget =
+  projected_sales * (labor_percent / 100)
 ```
 
 ---
@@ -426,6 +478,10 @@ Manager
 
 Retrieve forecasts.
 
+### Authorization
+
+Manager
+
 ### Parameters
 
 ```text
@@ -433,9 +489,141 @@ from
 to
 ```
 
+### Example Request
+
+```http
+GET /api/forecasts?from=2026-11-09&to=2026-11-22
+```
+### Example Response
+
+```json
+[
+  {
+    "forecast_date": "2026-11-09",
+    "projected_sales": 4820.00,
+    "projected_sales_low": 4210.00,
+    "projected_sales_high": 5430.00,
+    "required_labor_hours": 87.64,
+    "labor_budget": 1349.60,
+    "status": "Approved"
+  }
+]
+```
+---
+
+# Forecast Management Endpoints
+
+The following endpoints support forecast review and maintenance through
+the Forecast user interface.
+
+## POST /forecast/update
+
+Update an existing forecast.
+
 ### Authorization
 
 Manager
+
+### Form Parameters
+
+```text
+forecast_id
+projected_sales
+labor_percent
+uncertainty
+week_start
+```
+
+### Behavior
+
+- Updates projected sales
+- Recalculates labor budget
+- Recalculates projected_sales_low
+- Recalculates projected_sales_high
+
+---
+
+## POST /forecast/recalculate
+
+Regenerate draft forecasts using updated forecasting settings.
+
+### Authorization
+
+Manager
+
+### Form Parameters
+
+```text
+labor_percent
+uncertainty
+week_start
+```
+
+### Behavior
+
+- Deletes existing draft forecasts
+- Generates replacement draft forecasts
+- Applies updated labor percentage
+- Applies updated uncertainty tolerance
+
+---
+
+## POST /forecast/approve
+
+Approve a forecast record.
+
+### Authorization
+
+Manager
+
+### Form Parameters
+
+```text
+forecast_id
+week_start
+```
+
+### Behavior
+
+Changes the forecast status from:
+
+```text
+Draft
+```
+to:
+
+```text
+Approved
+```
+
+Approved forecasts are required before schedule generation can occur.
+
+---
+
+# Forecast Model Quality
+
+ForecastService provides model quality information for diagnostics and
+reporting.
+
+### Returned Values
+
+```json
+{
+  "history_points": 56,
+  "minimum_required": 56,
+  "model_type": "LinearRegression",
+  "sufficient_history": true
+}
+```
+
+### Definitions
+
+| Field | Description |
+| --------|-------------|
+| history_points | Number of historical demand records available |
+| minimum_required | Minimum records required for forecasting |
+| model_type | Forecasting model used |
+| sufficient_history | Indicates whether enough history exists to generate forecasts |
 
 ---
 
@@ -697,7 +885,6 @@ The AI Assistant never:
 
 Planned future improvements include:
 
-- Historical demand upload
 - Schedule change requests
 - Additional AI Assistant queries
 - Assistant query logging
