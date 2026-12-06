@@ -64,7 +64,7 @@ python app.py
 
 Then, in a web browser, open: <http://localhost:5000/login>
 
-Open the [User's Manual](./UserManual.md#welcome) and follow along for instructions on how to run the program. Or, if you want a general overview of the workflow, go to the [README](./README.md#application-workflow)
+Open the [User's Manual](./UserManual.md#welcome) and follow along for instructions on how to run the program. Or, if you want a general overview of the workflow, go to the [README](../README.md#application-workflow)
 
 # Testing
 See [TestGuide.md](./TestGuide.md) for instructions on how to run the tests for WorkforceIQ. Only run these tests after cloning the repository and setting up the database.

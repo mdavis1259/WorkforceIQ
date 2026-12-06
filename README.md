@@ -14,9 +14,9 @@ The WorkforceIQ final presentation for CMSC represents a culmination of the conc
 - Leia Gabriele
 
 # Running the Program
-Please follow the steps outlined in the [Installation Guide](./InstallationGuide.md) to install and run the program.
+Please follow the steps outlined in the [Installation Guide](docs/InstallationGuide.md) in docs/ to install and run the program.
 
-Once you are at <http://localhost:5000/login> and you can see the login page, please read the [User's Manual](./UserManual.md#welcome) for detailed instructions on how to navigate the program
+Once you are at <http://localhost:5000/login> and you can see the login page, please read the [User's Manual](docs/UserManual.md#welcome) in docs/ for detailed instructions on how to navigate the program
 
 This README file contains general notes on the development of WorkforceIQ and the application workflow.
 
@@ -62,7 +62,7 @@ All code intended for release should successfully pass the CI/CD pipeline.
 > Schedules should only be generated after a forecast has been reviewed and approved by a Manager.
 
 
-WorkforceIQ is intended to be used in the following order. For more detail on how to do the following steps, please see the relevant sections of the [User's Manual](./UserManual.md#welcome)
+WorkforceIQ is intended to be used in the following order. For more detail on how to do the following steps, please see the relevant sections of the [User's Manual](docs/UserManual.md#welcome)
 
 **WorkforceIQ operational workflow:**
 
@@ -153,7 +153,7 @@ Once the draft week has been reviewed and you are sure you no longer want to mak
 
 Open **AI Assistant** in the navigation bar. It is available to Managers and Administrators and is read-only: it never changes data.
 
-Please read the [AI Assistant](./UserManual.md#ai-assistant---httplocalhost5000ai) section of the User's Manual for tips in using the AI Assistant
+Please read the [AI Assistant](docs/UserManual.md#ai-assistant---httplocalhost5000ai) section of the User's Manual for tips in using the AI Assistant
 
 ---
 
@@ -211,9 +211,10 @@ Please read the [AI Assistant](./UserManual.md#ai-assistant---httplocalhost5000a
 ## Documentation - Leia Gabriele and Merrill Davis
 
 - README.md - Merrill Davis and Leia Gabriele
-- [UserManual.md](./UserManual.md#welcome) - Leia Gabriele
-- [TestGuide.md](./TestGuide.md) - Leia Gabriele
-- [InstallationGuide.md](./TestGuide.md) - Merrill Davis
+- [UserManual.md](docs/UserManual.md#welcome) - Leia Gabriele
+- [TestGuide.md](docs/TestGuide.md) - Leia Gabriele
+- [InstallationGuide.md](docs/TestGuide.md) - Merrill Davis
+- [API_Documentation.md](docs/API_Documentation.md) - Merrill Davis
 
 # Legacy: Alpha Release Overview
 
