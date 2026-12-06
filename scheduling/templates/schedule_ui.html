@@ -148,40 +148,31 @@
                 </div>
 
                 <div class="col-md-2">
-                    <div class="col">
-                        <h6>Open Slots</h6>
-                        <div id="openSlots"{% if open_slots is not none and open_slots > 0 %} class="text-warning"{% endif %}>
-                            {{ open_slots if open_slots is not none else "—" }}
-                        </div>
+                    <h6>Unfilled Slots</h6>
+                    <div class="fs-5 text-warning">
+                        {{ schedule_summary["unfilled_slots"] }}
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Projected Labor Cost</h6>
-                    <div class="fs-5"> 
-                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
-                            ${{  "{:,.2f}".format(projected_labor_cost) }}
-                        {% else %}
-                            —
-                        {% endif %}
+                    <div class="fs-5">
+                        ${{ "{:,.2f}".format(schedule_summary["projected_labor_cost"]) }}
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Budget</h6>
                     <div class="fs-5">
-                        ${{ "{:,.2f}".format(forecast_summary.labor_budget) }}
+                        ${{ "{:,.2f}".format(schedule_summary["labor_budget"]) }}
                     </div>
                 </div>
 
                 <div class="col-md-2">
                     <h6>Variance</h6>
-                    <div class="fs-5 text-success">
-                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
-                            ${{  "{:,.2f}".format(projected_labor_cost - forecast_summary.labor_budget) }}
-                        {% else %}
-                            —
-                        {% endif %}
+                    <div class="fs-5 {% if schedule_summary['variance'] >= 0 %} text-success {%
+                    else %}text-danger{% endif %}">
+                        ${{ "{:,.2f}".format(schedule_summary["variance"]) }}
                     </div>
                 </div>
 
@@ -447,7 +438,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 const scheduleDate = info.event.extendedProps.scheduleDate;
 
-                const response = await fetch(
+                let response = await fetch(
                     `/api/schedules/shifts/${shiftId}`
                     + `?schedule_id=${scheduleId}`
                     + `&workday_id=${workdayId}`
@@ -615,7 +606,7 @@ document.getElementById("saveAssignmentBtn").addEventListener("click", async () 
     console.log(JSON.stringify(payload, null, 2));
 
     try {
-        const response = await fetch(`/api/schedules/shifts/${currentShiftData.shift_id}/assignments`,
+        let response = await fetch(`/api/schedules/shifts/${currentShiftData.shift_id}/assignments`,
             {
                 method: "POST",
                 headers: {
@@ -677,7 +668,7 @@ if (generateScheduleBtn) {
 
         generateScheduleBtn.disabled = true;
         try {
-            const response = await fetch("{{ url_for('scheduling.generate_week') }}", {
+            let response = await fetch("{{ url_for('scheduling.generate_week') }}", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -706,11 +697,11 @@ if (generateScheduleBtn) {
 
 document.getElementById("approveScheduleBtn").addEventListener("click", async () => {
 
-    const payload = {
-        week_start: document.getElementById("weekStart").value
-    };
+    const weekStart = document.getElementById("weekStart").value;
 
-    const response = await fetch("/api/schedules/approve",
+    const payload = {week_start: weekStart};
+
+    let response = await fetch("/api/schedules/approve",
         {
             method: "POST",
             headers: {
@@ -722,9 +713,36 @@ document.getElementById("approveScheduleBtn").addEventListener("click", async ()
     );
 
     if (response.ok) {
-        location.reload();
-    } else {
-        alert("Unable to approve schedule.");
+        window.location.assign(`/schedule?week_start=${weekStart}`);
+        return;
+    }
+
+    const result = await response.json();
+
+    if (result?.error?.code === "BUDGET_WARNING") {
+        const approveAnyway = confirm("This schedule exceeds the labor budget.\n\n Approve anyway?");
+
+        if (!approveAnyway) {
+            return;
+        }
+
+        payload.accept_over_budget = true;
+
+        response = await fetch("/api/schedules/approve",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        if (response.ok) {
+            window.location.assign(`/schedule?week_start=${weekStart}`);
+            return;
+        }
     }
 });
 

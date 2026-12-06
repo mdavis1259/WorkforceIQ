@@ -64,11 +64,16 @@ class SchedulingService:
 
         return (end - start).total_seconds() / 3600
 
-    def validate_shift_assignment(self, assignment: ShiftAssignment, week_start, workday_id):
+    def validate_shift_assignment(self, assignment: ShiftAssignment, week_start):
         employee = self.employee_service.get_employee(assignment.employee_id)
 
         # Required Role
-        if employee.role_id != assignment.role_id:
+        print("EMPLOYEE ROLE:", employee.role_id, type(employee.role_id))
+        print("ASSIGNMENT:", assignment.role_id, type(assignment.role_id))
+        print("EQUAL:", employee.role_id == assignment.role_id)
+
+
+        if employee.role_id != int(assignment.role_id):
             raise RuleViolationError(
                 f"Employee role {employee.role_id} does not match required role {assignment.role_id}.",
                 [
@@ -115,7 +120,7 @@ class SchedulingService:
         # Overlap
         if self.scheduling_repository.has_overlapping_assignment(
             assignment.employee_id,
-            workday_id,
+            assignment.schedule_date,
             assignment.shift_id
         ):
             raise RuleViolationError(
@@ -181,19 +186,38 @@ class SchedulingService:
             commit=False,
         )
 
+        created_assignments = []
+
         for assignment in payload["assignments"]:
             if not assignment["employee_id"]:
                 continue
 
-            return self.create_shift_assignment(
-                schedule_id=payload["schedule_id"],
-                employee_id=assignment["employee_id"],
-                role_id=assignment["role_id"],
-                shift_id=shift_id,
-                schedule_date=payload["schedule_date"],
-                hours=shift_hours,
-                commit=False,
+            candidate_assignment = ShiftAssignment(
+                    schedule_id=payload["schedule_id"],
+                    employee_id=assignment["employee_id"],
+                    role_id=assignment["role_id"],
+                    shift_id=shift_id,
+                    schedule_date=payload["schedule_date"],
+                    hours=shift_hours
             )
+
+            schedule = self.scheduling_repository.get_schedule_by_id(payload["schedule_id"])
+            week_start = schedule.week_start
+            workday_id = datetime.fromisoformat(payload["schedule_date"]).date().isoweekday()
+            
+            self.validate_shift_assignment(candidate_assignment, week_start)
+
+            created_assignments.append(self.create_shift_assignment(
+                    schedule_id=payload["schedule_id"],
+                    employee_id=assignment["employee_id"],
+                    role_id=assignment["role_id"],
+                    shift_id=shift_id,
+                    schedule_date=payload["schedule_date"],
+                    hours=shift_hours,
+                    commit=False,
+            ))
+
+        return created_assignments
 
     def delete_shift_assignments(self, schedule_id, shift_id, schedule_date):
         self.scheduling_repository.delete_shift_assignments(schedule_id, shift_id, schedule_date)
@@ -234,12 +258,12 @@ class SchedulingService:
         )
 
     def update_shift_assignment(self, week_start, assignment_id, role_id, employee_id, workday_id):
-        self.ensure_schedule_is_editable(assignment.schedule_id)
         assignment = self.scheduling_repository.get_shift_assignment(assignment_id)
+        self.ensure_schedule_is_editable(assignment.schedule_id)
         assignment.employee_id = employee_id
         assignment.role_id = role_id
 
-        self.validate_shift_assignment(assignment, week_start, workday_id)
+        self.validate_shift_assignment(assignment, week_start)
     
         return self.scheduling_repository.update_shift_assignment(
             assignment_id, role_id, employee_id
@@ -602,7 +626,7 @@ class SchedulingService:
                     hours=shift_hours
                 )
 
-                self.validate_shift_assignment(assignment, week_start, requirement.workday_id)
+                self.validate_shift_assignment(assignment, week_start)
 
                 self.create_shift_assignment(
                     assignment.schedule_id,
@@ -654,8 +678,40 @@ class SchedulingService:
 
                     summary["daily_variance"][forecast_date] = round(budget - actual, 2)
 
-
         return schedule, summary
+
+    def get_schedule_summary(self, schedule_id):
+
+        schedule = self.scheduling_repository.get_schedule_by_id(schedule_id)
+        status = schedule.status
+        week_start = schedule.week_start
+        week_end = (datetime.fromisoformat(schedule.week_start).date() + timedelta(days=6)).isoformat()
+        forecast_summary = self.forecasting_service.get_forecast_summary(week_start, week_end)
+
+        assignments = self.scheduling_repository.get_shift_assignments(schedule_id)
+
+        unfilled_slots = self.get_open_slots_for_week(week_start, assignments)
+
+        labor_budget = forecast_summary["labor_budget"]
+        projected_labor_cost = 0
+
+        for assignment in assignments:
+
+            employee = self.employee_service.get_employee(assignment.employee_id)
+            projected_labor_cost += (employee.hourly_rate * assignment.hours)      
+
+        variance = round(labor_budget - projected_labor_cost, 2)
+        within_budget = variance >= 0
+        
+
+        return {
+            "status": status,
+            "unfilled_slots": unfilled_slots,
+            "projected_labor_cost": round(projected_labor_cost, 2),
+            "labor_budget": labor_budget,
+            "variance": variance,
+            "within_budget": within_budget
+        }
 
     def approve_week(self, week_start):
 
@@ -732,4 +788,34 @@ class SchedulingService:
             "roles": self.employee_service.list_roles(),
             "requirements": display_requirements
             
+        }
+
+    def is_over_budget(self, week_start):
+
+        schedule = self.get_week(week_start)
+
+        if schedule is None:
+            raise ValidationError("Schedule not found.")
+
+        summary = self.get_schedule_summary(schedule.schedule_id)
+
+        return (
+            summary["projected_labor_cost"]
+            > summary["labor_budget"]
+        )
+
+    def compute_cost(self, week_start):
+
+        schedule = self.get_week(week_start)
+
+        if schedule is None:
+            raise ValidationError("Schedule not found.")
+
+        summary = self.get_schedule_summary(schedule.schedule_id)
+
+        return {
+            "projected_labor_cost": summary["projected_labor_cost"],
+            "labor_budget": summary["labor_budget"],
+            "variance": summary["variance"],
+            "within_budget": summary["within_budget"]
         }

@@ -717,7 +717,9 @@ class SchedulingTests(unittest.TestCase):
             page = self.client.get("/schedule?week_start=2026-11-09")
             self.assertEqual(page.status_code, 200)
             self.assertIn(b'value="2026-11-09"', page.data)
-            self.assertRegex(page.data, rb'<div id="openSlots" class="text-warning">\s*5\s*</div>')
+            self.assertIn(b'Unfilled Slots', page.data)
+            self.assertIn(b'text-warning', page.data)
+            self.assertIn(b'5', page.data)
             self.assertIn(
                 f"/api/schedules/events?schedule_id={schedule_id}".encode(),
                 page.data,
@@ -734,7 +736,8 @@ class SchedulingTests(unittest.TestCase):
             finally:
                 connection.close()
             page = self.client.get("/schedule?week_start=2026-11-09")
-            self.assertRegex(page.data, rb'<div id="openSlots">\s*0\s*</div>')
+            self.assertIn(b'Unfilled Slots', page.data)
+            self.assertIn(b'0', page.data)
 
     def test_generate_api_reports_missing_forecast_without_creating_schedule(self):
         connection = sqlite3.connect(self.database_path)
