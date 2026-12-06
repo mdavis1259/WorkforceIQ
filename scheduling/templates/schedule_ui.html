@@ -150,7 +150,7 @@
                 <div class="col-md-2">
                     <div class="col">
                         <h6>Open Slots</h6>
-                        <div id="openSlots">0</div>
+                        <div id="openSlots"{% if open_slots is not none and open_slots > 0 %} class="text-warning"{% endif %}>{{ open_slots if open_slots is not none else "—" }}</div>
                     </div>
                 </div>
 
@@ -474,10 +474,6 @@ function populateModal(data) {
     const openSlots = document.getElementById("shiftOpenSlots");
     openSlots.textContent = data.open_slots;
     openSlots.classList.toggle("text-warning", data.open_slots > 0);
-    const summaryOpenSlots = document.getElementById("openSlots");
-    summaryOpenSlots.textContent = data.open_slots;
-    summaryOpenSlots.classList.toggle("text-warning", data.open_slots > 0);
-
     currentShiftData = data;
     refreshAssignments(data);
 

@@ -637,7 +637,11 @@ class SchedulingTests(unittest.TestCase):
             )
             connection.execute(
                 "INSERT INTO StaffingRequirements (workday_id, shift_id, role_id, required_count) "
-                "VALUES (1, 1, 1, 1)"
+                "VALUES (1, 1, 1, 4)"
+            )
+            connection.execute(
+                "INSERT INTO StaffingRequirements (workday_id, shift_id, role_id, required_count) "
+                "VALUES (2, 1, 2, 2)"
             )
             connection.commit()
         finally:
@@ -661,6 +665,7 @@ class SchedulingTests(unittest.TestCase):
             page = self.client.get("/schedule?week_start=2026-11-09")
             self.assertEqual(page.status_code, 200)
             self.assertIn(b'value="2026-11-09"', page.data)
+            self.assertIn(b'<div id="openSlots" class="text-warning">5</div>', page.data)
             self.assertIn(
                 f"/api/schedules/events?schedule_id={schedule_id}".encode(),
                 page.data,
@@ -668,6 +673,16 @@ class SchedulingTests(unittest.TestCase):
             events = self.client.get(f"/api/schedules/events?schedule_id={schedule_id}")
             self.assertEqual(events.status_code, 200)
             self.assertEqual(len(events.get_json()), 1)
+
+            connection = sqlite3.connect(self.database_path)
+            try:
+                connection.execute("DELETE FROM StaffingRequirements WHERE workday_id = 2")
+                connection.execute("UPDATE StaffingRequirements SET required_count = 1")
+                connection.commit()
+            finally:
+                connection.close()
+            page = self.client.get("/schedule?week_start=2026-11-09")
+            self.assertIn(b'<div id="openSlots">0</div>', page.data)
 
     def test_generate_api_reports_missing_forecast_without_creating_schedule(self):
         connection = sqlite3.connect(self.database_path)

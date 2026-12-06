@@ -652,6 +652,25 @@ class SchedulingService:
     ):
         return self.scheduling_repository.get_shift_assignments(schedule_id)
 
+    def get_open_slots_for_week(self, week_start, assignments):
+        required_by_shift = {}
+        for requirement in self.scheduling_repository.get_staffing_requirements():
+            key = (
+                self.get_schedule_date(week_start, requirement.workday_id),
+                requirement.shift_id,
+            )
+            required_by_shift[key] = required_by_shift.get(key, 0) + requirement.required_count
+
+        assigned_by_shift = {}
+        for assignment in assignments:
+            key = (assignment.schedule_date, assignment.shift_id)
+            assigned_by_shift[key] = assigned_by_shift.get(key, 0) + 1
+
+        return sum(
+            max(0, required - assigned_by_shift.get(key, 0))
+            for key, required in required_by_shift.items()
+        )
+
     def get_shift_management_data(self):
 
         requirements = self.scheduling_repository.get_staffing_requirements()
