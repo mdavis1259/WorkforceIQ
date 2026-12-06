@@ -299,6 +299,7 @@ def schedule_workbench():
                 assignments = service.get_shift_assignments(schedule["schedule_id"])
                 
                 schedule_summary = service.get_schedule_summary(schedule["schedule_id"])
+                
 
             else:
 
