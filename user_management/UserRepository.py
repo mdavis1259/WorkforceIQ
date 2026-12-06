@@ -28,6 +28,7 @@ All SQL related to user accounts should be placed in
 this repository.
 """
 from user_management.User import User
+from shared.exceptions import ValidationError
 
 class UserRepository:
     """
@@ -99,7 +100,10 @@ class UserRepository:
                 active,
                 force_password_reset
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            SELECT ?, ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (
+                SELECT 1 FROM Users WHERE employee_id = ?
+            )
             """,
             (
                 user.username,
@@ -107,9 +111,16 @@ class UserRepository:
                 user.system_role_id,
                 user.employee_id,
                 int(user.active),
-                int(user.force_password_reset)
+                int(user.force_password_reset),
+                user.employee_id
             )
         )
+
+        if cursor.rowcount == 0:
+            raise ValidationError([{
+                "field": "employee_id",
+                "issue": "An account already exists for this employee ID."
+            }])
 
         # Persist the new record.
         if commit:

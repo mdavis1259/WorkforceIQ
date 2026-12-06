@@ -256,6 +256,20 @@ class UserManagementTests(unittest.TestCase):
                 100
             )
 
+    def test_create_user_rejects_employee_with_existing_user(self):
+        for inactive in (False, True):
+            with self.subTest(inactive=inactive):
+                if inactive:
+                    self.service.deactivate_user(1)
+                with self.assertRaises(ValidationError) as error:
+                    self.service.create_user("another", 1, 100)
+                self.assertEqual(error.exception.details[0]["field"], "employee_id")
+                self.assertIn("already", error.exception.details[0]["issue"].lower())
+                self.assertEqual(
+                    self.connection.execute("SELECT COUNT(*) FROM Users").fetchone()[0],
+                    1,
+                )
+
     def test_change_role_updates_role(self):
 
         updated_user = (
@@ -300,6 +314,34 @@ class UserManagementTests(unittest.TestCase):
 
 
 class UserRouteTests(RouteTestCase):
+    def test_create_user_rejects_existing_employee_id(self):
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute(
+                "CREATE TABLE EmployeeQualifications "
+                "(employee_id INTEGER, qualification_id INTEGER)"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        self.sign_in_as_admin()
+        token = self.csrf_token()
+        for endpoint, kwargs in (
+            ("/api/users/temporary", {
+                "json": {"username": "newuser", "employee_id": 1, "system_role_id": 3},
+            }),
+            ("/api/users", {
+                "data": {"username": "newuser", "employee_id": "1",
+                         "system_role_id": "3", "password": PASSWORD},
+            }),
+        ):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(
+                    endpoint, headers={"X-CSRF-Token": token}, **kwargs
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.get_json()["error"]["details"][0]["field"], "employee_id")
+
     def test_users_page_includes_hidden_inactive_users(self):
         connection = sqlite3.connect(self.database_path)
         try:

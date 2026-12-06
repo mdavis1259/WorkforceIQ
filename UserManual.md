@@ -385,7 +385,10 @@ At the bottom, the `Cancel` button exits the popup without commiting any of the 
 # User Management
 **This Module is only available for Administrators**
 
-The User Management Page displays all the active users 
+The User Management Page displays all the active users and their data:
+- **Username:** The username of the user
+- **Role:** The user's level of access: Employee (or Associate), Manager, and Administrator
+- **Employee ID:** The unique ID each employee has. This associates an employee 
 
 # AI Assistant
 **This module is only available for Managers and Administrators**
