@@ -47,7 +47,7 @@ REFERENCES SystemRoles(system_role_id)
 )
 """)
 
-# Proof of Concept: Employee Management
+# Employee Management
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS Employees(
 employee_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,7 +85,7 @@ FOREIGN KEY (qualification_id) REFERENCES Qualifications(qualification_id)
 )
 """)
 
-# Proof of Concept: User Authentication
+# User Authentication
 # Levels 0 = Unregistered, 1 = Employee, 2 = Manager, 3 = Admin
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS Users(
@@ -279,7 +279,7 @@ cursor.executemany(
     ]
 )
 
-# Temporary roles for proof-of-concept, can be removed later
+# Create employee roles, can be customized to each client
 cursor.executemany(
     """
     INSERT INTO Roles (role_name, system_role_id)
