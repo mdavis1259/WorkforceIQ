@@ -150,28 +150,38 @@
                 <div class="col-md-2">
                     <div class="col">
                         <h6>Open Slots</h6>
-                        <div id="openSlots"{% if open_slots is not none and open_slots > 0 %} class="text-warning"{% endif %}>{{ open_slots if open_slots is not none else "—" }}</div>
+                        <div id="openSlots"{% if open_slots is not none and open_slots > 0 %} class="text-warning"{% endif %}>
+                            {{ open_slots if open_slots is not none else "—" }}
+                        </div>
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Projected Labor Cost</h6>
-                    <div class="fs-5">
-                        $6,200
+                    <div class="fs-5"> 
+                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
+                            ${{  "{:,.2f}".format(projected_labor_cost) }}
+                        {% else %}
+                            —
+                        {% endif %}
                     </div>
                 </div>
 
                 <div class="col-md-3">
                     <h6>Budget</h6>
                     <div class="fs-5">
-                        $6,860
+                        ${{ "{:,.2f}".format(forecast_summary.labor_budget) }}
                     </div>
                 </div>
 
                 <div class="col-md-2">
                     <h6>Variance</h6>
                     <div class="fs-5 text-success">
-                        +$660
+                        {% if projected_labor_cost is defined and projected_labor_cost is not none %}
+                            ${{  "{:,.2f}".format(projected_labor_cost - forecast_summary.labor_budget) }}
+                        {% else %}
+                            —
+                        {% endif %}
                     </div>
                 </div>
 

@@ -262,6 +262,7 @@ def schedule_workbench():
         schedule = None
         assignments = []
         open_slots = None
+        projected_labor_cost = None
 
         summary = {
             "requirements_processed": 0,
@@ -297,7 +298,8 @@ def schedule_workbench():
 
                 assignments = service.get_shift_assignments(schedule["schedule_id"])
                 open_slots = service.get_open_slots_for_week(week_start, assignments)
-        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, open_slots=open_slots, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today, can_manage_schedule=(current_user.system_role_id >= 2))
+                projected_labor_cost = service.get_projected_labor_cost(assignments)
+        return render_template("schedule_ui.html", schedule=schedule, assignments=assignments, open_slots=open_slots, projected_labor_cost=projected_labor_cost, forecast_summary=forecast_summary, forecast_status=forecast_status, week_start=week_start, today=today, can_manage_schedule=(current_user.system_role_id >= 2))
     
     finally:
         if conn:

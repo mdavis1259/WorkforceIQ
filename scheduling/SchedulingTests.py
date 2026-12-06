@@ -665,7 +665,7 @@ class SchedulingTests(unittest.TestCase):
             page = self.client.get("/schedule?week_start=2026-11-09")
             self.assertEqual(page.status_code, 200)
             self.assertIn(b'value="2026-11-09"', page.data)
-            self.assertIn(b'<div id="openSlots" class="text-warning">5</div>', page.data)
+            self.assertRegex(page.data, rb'<div id="openSlots" class="text-warning">\s*5\s*</div>')
             self.assertIn(
                 f"/api/schedules/events?schedule_id={schedule_id}".encode(),
                 page.data,
@@ -682,7 +682,7 @@ class SchedulingTests(unittest.TestCase):
             finally:
                 connection.close()
             page = self.client.get("/schedule?week_start=2026-11-09")
-            self.assertIn(b'<div id="openSlots">0</div>', page.data)
+            self.assertRegex(page.data, rb'<div id="openSlots">\s*0\s*</div>')
 
     def test_generate_api_reports_missing_forecast_without_creating_schedule(self):
         connection = sqlite3.connect(self.database_path)
@@ -781,6 +781,68 @@ class SchedulingTests(unittest.TestCase):
             [tuple(row) for row in remaining_rows],
             [tuple(row) for row in original_rows],
         )
+
+    def test_save_shift_assignments_records_actual_shift_duration(self):
+        service, conn = self.get_service()
+        try:
+            conn.execute("UPDATE Shifts SET end_time = '11:15' WHERE shift_id = 1")
+            conn.commit()
+            schedule = service.create_schedule("2026-11-09")
+            service.save_shift_assignments(
+                1,
+                {
+                    "schedule_id": schedule.schedule_id,
+                    "schedule_date": "2026-11-09",
+                    "assignments": [{"employee_id": 101, "role_id": 1}],
+                },
+            )
+            assignments = service.get_shift_assignments(schedule.schedule_id)
+        finally:
+            conn.close()
+        self.assertEqual([assignment.hours for assignment in assignments], [3.25])
+
+    def test_generate_week_uses_shift_duration_for_hours_limits_and_cost(self):
+        service, conn = self.get_service()
+        try:
+            conn.execute("UPDATE Shifts SET end_time = '12:30' WHERE shift_id = 1")
+            conn.execute("UPDATE Employees SET max_hours_per_week = 9 WHERE employee_id = 101")
+            conn.commit()
+            service.create_staffing_requirement(1, 1, 1, 1)
+            service.create_staffing_requirement(2, 1, 1, 1)
+
+            schedule, summary = service.generate_week("2026-11-09")
+            assignments = service.get_shift_assignments(schedule.schedule_id)
+        finally:
+            conn.close()
+
+        self.assertEqual([assignment.hours for assignment in assignments], [4.5, 4.5])
+        self.assertEqual(summary["daily_labor_cost"], {
+            "2026-11-09": 90.0,
+            "2026-11-10": 90.0,
+        })
+
+    def test_invalid_shift_duration_does_not_replace_assignments(self):
+        service, conn = self.get_service()
+        try:
+            schedule = service.create_schedule("2026-11-09")
+            service.create_shift_assignment(
+                schedule.schedule_id, 101, 1, 1, "2026-11-09", 8,
+            )
+            conn.execute("UPDATE Shifts SET end_time = '08:00' WHERE shift_id = 1")
+            conn.commit()
+            with self.assertRaises(ValidationError):
+                service.save_shift_assignments(
+                    1,
+                    {
+                        "schedule_id": schedule.schedule_id,
+                        "schedule_date": "2026-11-09",
+                        "assignments": [{"employee_id": 101, "role_id": 1}],
+                    },
+                )
+            assignments = service.get_shift_assignments(schedule.schedule_id)
+        finally:
+            conn.close()
+        self.assertEqual([assignment.hours for assignment in assignments], [8])
 
     def test_generate_week_creates_shift_assignments(self):
 

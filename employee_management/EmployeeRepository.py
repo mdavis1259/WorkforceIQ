@@ -12,6 +12,7 @@ import sqlite3
 from employee_management.Employee import Employee
 from employee_management.Qualifications import Qualification
 from employee_management.Roles import Role
+from shared.exceptions import ValidationError, NotFoundError
 
 
 class EmployeeRepository:
@@ -175,7 +176,7 @@ class EmployeeRepository:
 
     def get_role_name_by_role_id(self, role_id):
         cursor = self.conn.execute(
-            "SELECT role_name FROM roles WHERE role_id = ?", (role_id,)
+            "SELECT role_name FROM Roles WHERE role_id = ?", (role_id,)
         )
         row = cursor.fetchone()
         return row[0] if row is not None else None
@@ -189,12 +190,16 @@ class EmployeeRepository:
         return self.row_to_role(row) if row is not None else None
 
     def get_system_role_id(self, role_id):
-        cursor = self.conn.execute(
-            "SELECT system_role_id FROM Roles WHERE role_id = ?", (role_id,)
-        )
-        row = cursor.fetchone()
-        return row[0] if row is not None else None
-
+        if role_id is None:
+            raise ValidationError([{
+                "field": "role_id",
+                "issue": "Role ID must be provided."
+            }])
+        role = self.get_role_by_id(role_id)
+        if role is None:
+            raise NotFoundError(f"Role {role_id} was not found.")
+        return role.system_role_id
+    
     # ----- qualifications -----------------------------------------
     def list_qualifications(self):
         cursor = self.conn.execute(

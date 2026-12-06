@@ -24,7 +24,7 @@ with a warning, since the Manager has the final say.
 """
 
 from shared.exceptions import ValidationError, RuleViolationError, ForecastMissingError
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from scheduling.ShiftAssignment import ShiftAssignment
 
 class SchedulingService:
@@ -47,6 +47,22 @@ class SchedulingService:
             raise ValidationError("Approved schedules cannot be modified.")
 
         return schedule
+
+    def get_shift_duration(self, shift_id):
+        shift = self.availability_service.get_shift_by_id(shift_id)
+        if shift is None:
+            raise ValidationError(f"Shift {shift_id} not found.")
+
+        try:
+            start = datetime.combine(datetime.min.date(), time.fromisoformat(shift.start_time))
+            end = datetime.combine(datetime.min.date(), time.fromisoformat(shift.end_time))
+        except (TypeError, ValueError) as error:
+            raise ValidationError(f"Shift {shift_id} has invalid start or end times.") from error
+
+        if end <= start:
+            raise ValidationError(f"Shift {shift_id} must end after it starts on the same day.")
+
+        return (end - start).total_seconds() / 3600
 
     def validate_shift_assignment(self, assignment: ShiftAssignment, week_start, workday_id):
         employee = self.employee_service.get_employee(assignment.employee_id)
@@ -148,6 +164,7 @@ class SchedulingService:
     def _save_shift_assignments(self, shift_id, payload):
 
         self.ensure_schedule_is_editable(payload["schedule_id"])
+        shift_hours = self.get_shift_duration(shift_id)
 
         self.scheduling_repository.delete_shift_assignments(
             payload["schedule_id"],
@@ -166,7 +183,7 @@ class SchedulingService:
                 role_id=assignment["role_id"],
                 shift_id=shift_id,
                 schedule_date=payload["schedule_date"],
-                hours=8,
+                hours=shift_hours,
                 commit=False,
             )
 
@@ -483,6 +500,7 @@ class SchedulingService:
             summary["requirements_processed"] += 1
 
             required_count = requirement.required_count
+            shift_hours = self.get_shift_duration(requirement.shift_id)
 
             schedule_date = self.get_schedule_date(
                 week_start, requirement.workday_id
@@ -532,7 +550,7 @@ class SchedulingService:
                 employee
                 for employee in candidate_employees
                 if (self.scheduling_repository.get_employee_hours_for_week(
-                    employee.employee_id, week_start) + 8 <= employee.max_hours_per_week)]
+                    employee.employee_id, week_start) + shift_hours <= employee.max_hours_per_week)]
 
             # Overlap filter
             candidate_employees = [
@@ -572,7 +590,7 @@ class SchedulingService:
                     role_id=requirement.role_id,
                     shift_id=requirement.shift_id,
                     schedule_date=schedule_date,
-                    hours=8
+                    hours=shift_hours
                 )
 
                 self.validate_shift_assignment(assignment, week_start, requirement.workday_id)
@@ -587,7 +605,7 @@ class SchedulingService:
                     commit=False,
                 )
 
-                labor_cost = employee.hourly_rate * 8
+                labor_cost = employee.hourly_rate * shift_hours
 
                 if schedule_date not in summary["daily_labor_cost"]:
                     summary["daily_labor_cost"][schedule_date] = 0
@@ -670,6 +688,15 @@ class SchedulingService:
             max(0, required - assigned_by_shift.get(key, 0))
             for key, required in required_by_shift.items()
         )
+
+    def get_projected_labor_cost(self, assignments):
+
+        total_cost = 0
+        for assignment in assignments:
+            cost_per_hour = self.employee_service.get_hourly_rate(assignment.employee_id)
+            total_cost += cost_per_hour * assignment.hours
+
+        return total_cost
 
     def get_shift_management_data(self):
 
