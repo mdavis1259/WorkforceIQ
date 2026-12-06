@@ -54,27 +54,17 @@ Initialize the database:
 python database/init_db.py
 ```
 
-# Start the application:
+# Start the Application:
+
+Run the program:
 
 ```bash
 python app.py
 ```
 
-Open:
+Then, in a web browser, open: <http://localhost:5000/login>
 
-<http://localhost:5000/login>
-
-Then, open [UserManual.md](./UserManual.md)  for instructions on how to run the program
+Open the [User's Manual](./UserManual.md#welcome) and follow along for instructions on how to run the program. Or, if you want a general overview of the workflow, go to the [README](./README.md#application-workflow)
 
 # Testing
 See [TestGuide.md](./TestGuide.md) for instructions on how to run the tests for WorkforceIQ. Only run these tests after cloning the repository and setting up the database.
-
-# Navigating the Program
-Once you have run
-```bash
-python app.py
-```
-and navigated to
-<http://localhost:5000/login>
-
-Go to [UserManual.md](./UserManual.md) for detailed instructions or read the **Application Workflow** section of [README.md](./README.md) for general information on the workflow one must follow while using WorkforceIQ

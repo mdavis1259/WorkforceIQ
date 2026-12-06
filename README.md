@@ -14,9 +14,9 @@ The WorkforceIQ final presentation for CMSC represents a culmination of the conc
 - Leia Gabriele
 
 # Running the Program
-Please follow the steps outlined in  [InstallationGuide.md](./InstallationGuide.md) to install and run the program.
+Please follow the steps outlined in the [Installation Guide](./InstallationGuide.md) to install and run the program.
 
-Once you are at <http://localhost:5000/login> and you can see the login page, please read [UserManual.md](./UserManual.md) for detailed instructions on how to navigate  the program
+Once you are at <http://localhost:5000/login> and you can see the login page, please read the [User's Manual](./UserManual.md#welcome) for detailed instructions on how to navigate the program
 
 This README file contains general notes on the development of WorkforceIQ and the application workflow.
 
@@ -62,7 +62,7 @@ All code intended for release should successfully pass the CI/CD pipeline.
 > Schedules should only be generated after a forecast has been reviewed and approved by a Manager.
 
 
-WorkforceIQ is intended to be used in the following order. For more detail on how to do the following steps, please see the relevant sections of `UserManual.md`
+WorkforceIQ is intended to be used in the following order. For more detail on how to do the following steps, please see the relevant sections of the [User's Manual](./UserManual.md#welcome)
 
 **WorkforceIQ operational workflow:**
 
@@ -153,53 +153,53 @@ Once the draft week has been reviewed and you are sure you no longer want to mak
 
 Open **AI Assistant** in the navigation bar. It is available to Managers and Administrators and is read-only: it never changes data.
 
-Please read the [AI Assistant](./UserManual.md#ai-assistant) section of the User's Manual for tips in using the AI Assistant
+Please read the [AI Assistant](./UserManual.md#ai-assistant---httplocalhost5000ai) section of the User's Manual for tips in using the AI Assistant
 
 ---
 
 # Current Modules
 
-## Authentication
+## Authentication - Leia Gabriele and Merrill Davis
 
 - Login
 - Registration
 - Session management
 - Role-based access
 
-## Employee Management
+## Employee Management - Stephen Douba
 
 - Employee profiles
 - Employee management
 - Employee search
 
-## User Management
+## User Management - Merrill Davis and Leia Gabriele
 
 - User account management
 - Role assignment
 - Password reset workflow
 - Account activation and deactivation
 
-## Availability Management
+## Availability Management - Leia Gabriele
 
 - Employee availability tracking
 - Scheduling support
 - Time Off Requests - creation and management
 
-## Forecasting
+## Forecasting - Merrill Davis
 
 - Historical demand analysis
 - 14-day forecasting
 - Labor budget forecasting
 - Draft and Approved forecast workflow
 
-## Scheduling
+## Scheduling - Merrill Davis
 
 - Staffing requirements management
 - Schedule generation
 - Assignment management
 - Labor cost analysis
 
-## AI Assistant
+## AI Assistant - Stephen Douba
 
 - Answers availability and qualification questions for a shift
 - Pipeline: intent parsing, query planning, rule validation, response building
@@ -207,6 +207,13 @@ Please read the [AI Assistant](./UserManual.md#ai-assistant) section of the User
 - Read-only and manager-only; no employee records or wages are sent to the model
 - Answers whether a week's schedule stays within the forecast labor budget, using saved schedule assignments and forecast data (read-only; totals only, no individual wages)
 - Endpoints: `POST /api/assistant/query` and `GET /api/assistant/health`
+
+## Documentation - Leia Gabriele and Merrill Davis
+
+- README.md - Merrill Davis and Leia Gabriele
+- [UserManual.md](./UserManual.md#welcome) - Leia Gabriele
+- [TestGuide.md](./TestGuide.md) - Leia Gabriele
+- [InstallationGuide.md](./TestGuide.md) - Merrill Davis
 
 # Legacy: Alpha Release Overview
 
