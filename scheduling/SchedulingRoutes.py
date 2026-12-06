@@ -285,6 +285,15 @@ def schedule_workbench():
             "labor_budget": 0
         }
 
+        schedule_summary = {
+            "status": "Missing",
+            "unfilled_slots": 0,
+            "projected_labor_cost": 0,
+            "labor_budget": 0,
+            "variance": 0,
+            "within_budget": True
+        }
+
         if week_start:
             week_start_date = datetime.fromisoformat(week_start).date()
             week_end = (week_start_date + timedelta(days=6)).isoformat()

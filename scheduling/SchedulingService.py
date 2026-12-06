@@ -181,19 +181,38 @@ class SchedulingService:
             commit=False,
         )
 
+        created_assignments = []
+
         for assignment in payload["assignments"]:
             if not assignment["employee_id"]:
                 continue
 
-            return self.create_shift_assignment(
-                schedule_id=payload["schedule_id"],
-                employee_id=assignment["employee_id"],
-                role_id=assignment["role_id"],
-                shift_id=shift_id,
-                schedule_date=payload["schedule_date"],
-                hours=shift_hours,
-                commit=False,
+            candidate_assignment = ShiftAssignment(
+                    schedule_id=payload["schedule_id"],
+                    employee_id=assignment["employee_id"],
+                    role_id=assignment["role_id"],
+                    shift_id=shift_id,
+                    schedule_date=payload["schedule_date"],
+                    hours=shift_hours
             )
+
+            schedule = self.scheduling_repository.get_schedule_by_id(payload["schedule_id"])
+            week_start = schedule.week_start
+            workday_id = datetime.fromisoformat(payload["schedule_date"]).date().isoweekday()
+            
+            self.validate_shift_assignment(candidate_assignment, week_start, workday_id)
+
+            created_assignments.append(self.create_shift_assignment(
+                    schedule_id=payload["schedule_id"],
+                    employee_id=assignment["employee_id"],
+                    role_id=assignment["role_id"],
+                    shift_id=shift_id,
+                    schedule_date=payload["schedule_date"],
+                    hours=shift_hours,
+                    commit=False,
+            ))
+
+        return created_assignments
 
     def delete_shift_assignments(self, schedule_id, shift_id, schedule_date):
         self.scheduling_repository.delete_shift_assignments(schedule_id, shift_id, schedule_date)
@@ -234,8 +253,8 @@ class SchedulingService:
         )
 
     def update_shift_assignment(self, week_start, assignment_id, role_id, employee_id, workday_id):
-        self.ensure_schedule_is_editable(assignment.schedule_id)
         assignment = self.scheduling_repository.get_shift_assignment(assignment_id)
+        self.ensure_schedule_is_editable(assignment.schedule_id)
         assignment.employee_id = employee_id
         assignment.role_id = role_id
 
