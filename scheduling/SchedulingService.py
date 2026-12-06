@@ -200,7 +200,7 @@ class SchedulingService:
             week_start = schedule.week_start
             workday_id = datetime.fromisoformat(payload["schedule_date"]).date().isoweekday()
             
-            self.validate_shift_assignment(candidate_assignment, week_start, workday_id)
+            self.validate_shift_assignment(candidate_assignment, week_start)
 
             created_assignments.append(self.create_shift_assignment(
                     schedule_id=payload["schedule_id"],
@@ -258,7 +258,7 @@ class SchedulingService:
         assignment.employee_id = employee_id
         assignment.role_id = role_id
 
-        self.validate_shift_assignment(assignment, week_start, workday_id)
+        self.validate_shift_assignment(assignment, week_start)
     
         return self.scheduling_repository.update_shift_assignment(
             assignment_id, role_id, employee_id
@@ -621,7 +621,7 @@ class SchedulingService:
                     hours=shift_hours
                 )
 
-                self.validate_shift_assignment(assignment, week_start, requirement.workday_id)
+                self.validate_shift_assignment(assignment, week_start)
 
                 self.create_shift_assignment(
                     assignment.schedule_id,
