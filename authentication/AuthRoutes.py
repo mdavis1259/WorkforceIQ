@@ -88,8 +88,8 @@ def auth_service():
     """Opens the database, hands back an EmployeeService, always closes it."""
     connection = get_db_connection()
     try:
-        user_service = UserService(UserRepository(connection))
         employee_service = EmployeeService(EmployeeRepository(connection))
+        user_service = UserService(UserRepository(connection), employee_service)
         yield AuthService(AuthRepository(connection), user_service, employee_service)
     finally:
         connection.close()

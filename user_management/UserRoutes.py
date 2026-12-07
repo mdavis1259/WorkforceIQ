@@ -95,7 +95,8 @@ def _build_user_service():
 
     conn = get_db_connection()
     repository = UserRepository(conn)
-    service = UserService(repository)
+    employee_service = EmployeeService(EmployeeRepository(conn))
+    service = UserService(repository, employee_service)
     return service, conn
 
 

@@ -38,15 +38,21 @@ class UserService:
     Users table directly.
     """
 
-    def __init__(self, repository):
+    def __init__(self, repository, employee_service=None):
         """
         Initialize the service with a UserRepository.
 
         Args:
             repository:
                 Repository responsible for all Users table database operations.
+
+            employee_service:
+                Optional EmployeeService used to confirm that the employee
+                ID supplied for a new account belongs to a real, active
+                employee. When omitted, only the ID format is checked.
         """
         self.repository = repository
+        self.employee_service = employee_service
 
 
     def get_user(self, userid):
@@ -102,6 +108,40 @@ class UserService:
         return self.repository.list_users(include_inactive=include_inactive)
 
 
+    def _require_valid_employee(self, employee_id):
+        """
+        Require an employee ID before an account can be created.
+
+        The ID must be a positive whole number. When an EmployeeService is
+        available, it must also belong to an existing, active employee.
+        """
+        if employee_id is None:
+            raise ValidationError([
+                {"field": "employee_id", "issue": "Employee association is required."}
+            ])
+
+        if type(employee_id) is not int or employee_id < 1:
+            raise ValidationError([
+                {"field": "employee_id", "issue": "A valid employee ID is required."}
+            ])
+
+        if self.employee_service is None:
+            return
+
+        try:
+            employee = self.employee_service.get_employee(employee_id)
+        except NotFoundError:
+            raise ValidationError([
+                {"field": "employee_id",
+                 "issue": f"No employee exists with ID {employee_id}."}
+            ])
+
+        if not employee.active:
+            raise ValidationError([
+                {"field": "employee_id",
+                 "issue": "This employee is inactive and cannot receive an account."}
+            ])
+
     def create_user(
         self,
         username,
@@ -126,10 +166,7 @@ class UserService:
                 {"field": "system_role_id", "issue": "Invalid system role."}
             ])
 
-        if employee_id is None:
-            raise ValidationError([
-                {"field": "employee_id", "issue": "Employee association is required."}
-            ])
+        self._require_valid_employee(employee_id)
 
         existing_user = self.get_user_by_username(
             username
