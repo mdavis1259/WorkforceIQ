@@ -20,9 +20,6 @@ __pycache__/
 # Flask
 instance/
 
-# Benchmarking
-benchmarks/
-
 # Testing
 .pytest_cache/
 .coverage
