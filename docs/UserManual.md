@@ -7,7 +7,7 @@ We are starting from <http://localhost:5000/login>. If this webpage does not sho
 
 ## Login
 
-To log in, please enter your **username** and **password**.  This will redirect you to the dashboard on a successful attempt. 
+To log in, please enter your **username** and **password**.  This will redirect you to the dashboard on a successful attempt.
 
 If you enter more than **5 failed attempts in 15 minutes**, you will be locked out for the remainder of that 15 minutes. This is implemented for your security.
 
@@ -16,18 +16,11 @@ If you are unsure of your username or password, please check with an Administrat
 ## Registration
 
 If do not have an account already, please click the `Create Account` button. This will open a pop-out with fields to enter for:
-- Username
+- EmployeeID (this should have been given to you by your Administrator)
+- Username 
 - Password
-- First Name
-- Last Name
-- Job Title
-- Account level (Associate, Manager, or Administrator)
-- Hourly Wage (0 < value < $500/hour, at most 2 decimal points) 
 
->**Warning: an Administrator will review all new accounts of any level.** 
->If you are found misrepresenting any account details on the WorkforceIQ app, especially Account Level or Hourly Wage, expect **immediate** disciplinary action.
-
-Once you have finished registration, click `Submit Registration` and you will be logged in to your new Account.
+Once you have finished registration, click `Submit Registration` and you will be logged in to your new Account and redirected to the Dashboard.
 
 # Dashboard - <http://localhost:5000/dashboard>
 
@@ -395,9 +388,12 @@ The User Management Page displays all the active users and their data in a table
 
 Above the table are 2 toggles:
 
-- `⚙ Settings`: Expands the **Create User** box. Enter a unique **Username**, an **Employee ID** corresponding to an existing employee who doesn't have an account already, select the desired **Role**, then click `Create User`. This will result in a popup with the username and automatically generated password. Click the `❐` button to copy the password to your clipboard
-> **Note:** To create an account, you will usually need to make a new Employee first. Go to [Employee Management](#manager-view---employee-management) to do so, and note the **Employee ID** of the new employee
-- A toggle box for **Show Inactive Users**. Toggling this will add all currently inactive users to the table below. Clicking the `Reactivate` button in the rightmost column of one of these users' rows will reactivate the corresponding user. This is the **only way to reactivate** a deactivated user
+- `⚙ Settings`: Expands the **Create User** box. To make a new user, you must:
+  - Enter a unique **Username**
+  - Select one of the **Employee IDs** from the dropdown. If you don't see any, it means every employee already has an account. You need to make a new employee first (Go to [Employee Management](#manager-view---employee-management)).
+  - Select the desired **Role** (or account level)
+  - Then click `Create User`. This will result in a popup with the username and an automatically generated password. Click the `❐` button to copy the password to your clipboard
+- A toggle box for **Show Inactive Users**. Toggling this will add all currently inactive users to the table below. Clicking the `Reactivate` button in the rightmost column of one of these users' rows will reactivate the corresponding user. This is the **only way** to reactivate a deactivated user
 
 > To return to the [Dashboard](#dashboard---httplocalhost5000dashboard), click `Dashboard` on the navigation bar 
 

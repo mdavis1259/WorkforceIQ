@@ -16,7 +16,20 @@ The WorkforceIQ final presentation for CMSC represents a culmination of the conc
 # Running the Program
 Please follow the steps outlined in the [Installation Guide](docs/InstallationGuide.md) in docs/ to install and run the program.
 
-Once you are at <http://localhost:5000/login> and you can see the login page, please read the [User's Manual](docs/UserManual.md#welcome) in docs/ for detailed instructions on how to navigate the program
+Once you are at <http://localhost:5000/login> and you can see the login page, please read the [User's Manual](docs/UserManual.md#welcome) in docs/ for detailed instructions on how to log in and navigate the program
+
+**For Capstone Final Project Only**
+
+Normally, a user would recieve their ID and use it to register for an account. Here are 3 IDs for purposes of the final. This would be removed in release.
+
+| Employee ID | Level |
+| ----------- | ----- |
+| 10 | Employee |
+| 11 | Manager |
+| 12 | Administrator |
+
+
+Please read the [User's Manual](docs/UserManual.md#welcome) in docs/ for detailed instructions on how to navigate the program
 
 This README file contains general notes on the development of WorkforceIQ and the application workflow.
 
@@ -159,7 +172,7 @@ Please read the [AI Assistant](docs/UserManual.md#ai-assistant---httplocalhost50
 
 # Current Modules
 
-## Authentication - Leia Gabriele and Merrill Davis
+## Authentication - Leia Gabriele, Merrill Davis, and Stephen Douba
 
 - Login
 - Registration
@@ -172,7 +185,7 @@ Please read the [AI Assistant](docs/UserManual.md#ai-assistant---httplocalhost50
 - Employee management
 - Employee search
 
-## User Management - Merrill Davis and Leia Gabriele
+## User Management - Merrill Davis, Stephen Douba, and Leia Gabriele
 
 - User account management
 - Role assignment
