@@ -80,8 +80,6 @@ auth_bp = Blueprint (
     template_folder="templates"
 )
 
-LEVEL_NAMES = {"Associate": 1, "Manager": 2, "Administrator": 3, "Admin": 3}
-
 # -----Helper functions --------------------------------
 @contextmanager
 def auth_service():
@@ -102,35 +100,23 @@ def forbidden(message="You do not have permission to do that."):
         return api_error(403, "FORBIDDEN", message)
     return message, 403
 
+REGISTRATION_MATCH_ERROR = (
+    "We could not match that employee ID and last name to an employee "
+    "who can create an account. Please check them or ask your manager."
+)
+
 def check_registration_fields(fields):
     errors = []
+    if not fields["employee_id"]:
+        errors.append("Employee ID is required.")
+    elif not fields["employee_id"].isdigit() or int(fields["employee_id"]) < 1:
+        errors.append("Employee ID must be a positive whole number.")
+    if not fields["last_name"]:
+        errors.append("Last name is required.")
     if not fields["username"]:
         errors.append("Username is required.")
     if not fields["password"]:
         errors.append("Password is required.")
-    if not fields["first_name"]:
-        errors.append("First name is required.")
-    elif any(character.isdigit() for character in fields["first_name"]):
-        errors.append("First name must not contain numbers.")
-    if not fields["last_name"]:
-        errors.append("Last name is required.")
-    elif any(character.isdigit() for character in fields["last_name"]):
-        errors.append("Last name must not contain numbers.")
-    if not fields["job_title"]:
-        errors.append("Job title is required.")
-
-    level = LEVEL_NAMES.get(fields["level"])
-    if level is None or level not in (1, 2, 3):
-        errors.append("Please select a valid level.")
-
-    hourly_rate = None
-    if fields["hourly_rate"]:
-        try:
-            hourly_rate = _parse_hourly_rate(fields["hourly_rate"])
-        except ValidationError as error:
-            errors.extend(detail["issue"] for detail in error.details)
-    else:
-        errors.append("Hourly wage is required.")
     return errors
 
 def manager_required(view):
@@ -281,59 +267,50 @@ def login():
 # Registration for new users.
 @auth_bp.route("/register", methods=["POST"])
 def register():
-    # Get form data and validate
+    """Create an account for an employee a manager has already added.
+
+    The role comes from the employee's job role, never from this form, so
+    nobody can choose their own access level or wage.
+    """
     fields = {
+        "employee_id": request.form.get("employee_id", "").strip(),
+        "last_name": request.form.get("last_name", "").strip(),
         "username": request.form.get("username", "").strip(),
         "password": request.form.get("password", ""),
-        "first_name": request.form.get("first_name", "").strip(),
-        "last_name": request.form.get("last_name", "").strip(),
-        "job_title": request.form.get("job_title", "").strip(),
-        "level": request.form.get("level", "").strip(),
-        "hourly_rate": request.form.get("hourly_rate", "").strip(),
     }
+    # Never send the password back to the page.
+    form_values = {key: value for key, value in fields.items() if key != "password"}
 
     errors = check_registration_fields(fields)
 
-    # If errors, return to registration page with errors and pre-filled fields 
     if errors:
         return render_template(
             "login.html",
             registration_error=" ".join(errors),
             registration_open=True,
-            registration=fields,
+            registration=form_values,
         ), 400
 
     with auth_service() as service:
         try:
-            system_role_id = LEVEL_NAMES[fields["level"]]
+            employee_id = int(fields["employee_id"])
+            try:
+                employee = service.employee_service.get_employee(employee_id)
+            except NotFoundError:
+                raise ValidationError(REGISTRATION_MATCH_ERROR)
+            if (employee.last_name.strip().lower() != fields["last_name"].lower()
+                    or not employee.active):
+                raise ValidationError(REGISTRATION_MATCH_ERROR)
+
             if service.user_service.get_user_by_username(fields["username"]):
                 raise ValidationError([{
                     "field": "username",
                     "issue": "Username already exists.",
                 }])
 
-            # Save an existing role, or create one for this new job title.
-            role = service.employee_service.get_role_by_name(fields["job_title"].strip())
-            if role is None:
-                role_id = service.employee_service.create_role(
-                    role_name=fields["job_title"].strip(),
-                    system_role_id=system_role_id,
-                    commit=False,
-                )
-            else:
-                role_id = role["role_id"]
-
-            data = {
-                "first_name": fields["first_name"],
-                "last_name": fields["last_name"],
-                "role_id": role_id,
-                "hourly_rate": float(fields["hourly_rate"]),
-            }
-
-            employee_id = service.employee_service.create_employee(
-                data,
-                commit=False,
-            ).employee_id
+            system_role_id = service.employee_service.get_system_role(employee_id)
+            if system_role_id not in (1, 2, 3):
+                raise ValidationError(REGISTRATION_MATCH_ERROR)
 
             user = service.register(
                 username=fields["username"],
@@ -345,13 +322,25 @@ def register():
             )
             service.auth_repo.commit()
             userid = user.userid
-        except Exception as error:
+        except ValidationError as error:
+            service.auth_repo.rollback()
+            message = (
+                "; ".join(detail["issue"] for detail in error.details)
+                if error.details else str(error)
+            )
+            return render_template(
+                "login.html",
+                registration_error=message,
+                registration_open=True,
+                registration=form_values,
+            ), 400
+        except Exception:
             service.auth_repo.rollback()
             return render_template(
                 "login.html",
-                registration_error=str(error),
+                registration_error="Registration failed. Please try again.",
                 registration_open=True,
-                registration=fields,
+                registration=form_values,
             ), 400
 
     session["userid"] = userid

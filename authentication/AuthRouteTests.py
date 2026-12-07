@@ -122,47 +122,21 @@ class AuthRouteTests(RouteTestCase):
         response = self.client.post(
             "/register",
             data={
+                "employee_id": "1",
+                "last_name": "Manager",
                 "username": "newuser",
                 "password": PASSWORD,
-                "first_name": "Ari",
-                "last_name": "Employee",
-                "job_title": "Manager",
-                "level": "Manager",
-                "hourly_rate": "20.00",
             },
         )
         self.assertEqual(response.status_code, 403)
         self.assertIn(b"security token", response.data)
 
-    def test_registration_rejects_invalid_wages(self):
-        csrf_token = self.csrf_token()
-        registration = {
-            "username": "newuser",
-            "password": PASSWORD,
-            "first_name": "Mara",
-            "last_name": "Manager",
-            "job_title": "Manager",
-            "level": "Manager",
-        }
-        for wage in ("-1", "NaN", "Infinity", "-Infinity", "invalid", "12.345", ""):
-            with self.subTest(wage=wage):
-                response = self.client.post(
-                    "/register",
-                    data={**registration, "hourly_rate": wage,
-                          "csrf_token": csrf_token},
-                )
-                self.assertEqual(response.status_code, 400)
-                self.assertIn(b"Hourly wage", response.data)
-                self.assertIn(b"registrationDialog.showModal()", response.data)
-
-        connection = sqlite3.connect(self.database_path)
-        try:
-            self.assertEqual(
-                connection.execute("SELECT COUNT(*) FROM Users").fetchone()[0], 2)
-            self.assertEqual(
-                connection.execute("SELECT COUNT(*) FROM Employees").fetchone()[0], 1)
-        finally:
-            connection.close()
+    def test_registration_form_asks_for_employee_id_not_role_or_wage(self):
+        response = self.client.get("/login")
+        self.assertIn(b'name="employee_id"', response.data)
+        self.assertIn(b'name="last_name"', response.data)
+        for removed in (b'name="level"', b'name="hourly_rate"', b'name="job_title"'):
+            self.assertNotIn(removed, response.data)
 
     def test_invalid_wage_raises_structured_validation_error(self):
         for wage in ("-1", "NaN", "invalid", "12.345"):
@@ -172,17 +146,14 @@ class AuthRouteTests(RouteTestCase):
                 self.assertEqual(error.exception.details[0]["field"], "hourly_rate")
                 self.assertTrue(error.exception.details[0]["issue"])
 
-    def test_registration_reports_wage_with_other_invalid_fields(self):
-        response = self.client.post(
-            "/register",
-            data=self.post_data({"first_name": "Name1", "hourly_rate": "-1"}),
-        )
+    def test_registration_reports_all_missing_fields(self):
+        response = self.client.post("/register", data=self.post_data({}))
         self.assertEqual(response.status_code, 400)
+        self.assertIn(b"Employee ID is required.", response.data)
         self.assertIn(b"Username is required.", response.data)
-        self.assertIn(b"First name must not contain numbers.", response.data)
-        self.assertIn(b"Hourly wage must be a valid number.", response.data)
+        self.assertIn(b"registrationDialog.showModal()", response.data)
 
-    def test_registration_creates_employee_and_user(self):
+    def test_registration_links_account_to_existing_employee(self):
         self.client.get("/login")
         registered_user = User(
             userid=3,
@@ -193,8 +164,10 @@ class AuthRouteTests(RouteTestCase):
             employee_id=2,
         )
         employee_service = SimpleNamespace(
-            get_role_by_name=Mock(return_value={"role_id": 1}),
-            create_employee=Mock(return_value=SimpleNamespace(employee_id=2)),
+            get_employee=Mock(return_value=SimpleNamespace(
+                last_name="Employee", active=True)),
+            get_system_role=Mock(return_value=2),
+            create_employee=Mock(),
         )
         auth_repo = Mock()
         service = SimpleNamespace(
@@ -212,29 +185,26 @@ class AuthRouteTests(RouteTestCase):
             response = self.client.post(
                 "/register",
                 data=self.post_data({
+                    "employee_id": "2",
+                    "last_name": "employee",
                     "username": "newuser",
                     "password": PASSWORD,
-                    "first_name": "Ari",
-                    "last_name": "Employee",
-                    "job_title": "Manager",
-                    "level": "Manager",
-                    "hourly_rate": "20.00",
                 }),
             )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
-        employee_service.create_employee.assert_called_once_with({
-            "first_name": "Ari",
-            "last_name": "Employee",
-            "role_id": 1,
-            "hourly_rate": 20.0,
-        }, commit=False)
+        employee_service.create_employee.assert_not_called()
         service.register.assert_called_once()
         self.assertEqual(service.register.call_args.kwargs["system_role_id"], 2)
+        self.assertEqual(service.register.call_args.kwargs["employee_id"], 2)
         auth_repo.commit.assert_called_once()
 
-    def test_registration_rolls_back_role_and_employee_when_user_insert_fails(self):
+    def test_registration_rolls_back_when_user_insert_fails(self):
         connection = sqlite3.connect(self.database_path)
+        connection.execute(
+            "INSERT INTO Employees (role_id, first_name, last_name, hourly_rate) "
+            "VALUES (1, 'Ari', 'Employee', 20.0)"
+        )
         connection.execute(
             """
             CREATE TRIGGER reject_registration_user
@@ -251,13 +221,10 @@ class AuthRouteTests(RouteTestCase):
         response = self.client.post(
             "/register",
             data=self.post_data({
+                "employee_id": "2",
+                "last_name": "Employee",
                 "username": "newuser",
                 "password": PASSWORD,
-                "first_name": "Ari",
-                "last_name": "Employee",
-                "job_title": "New Position",
-                "level": "Manager",
-                "hourly_rate": "20.00",
             }),
         )
 
@@ -268,11 +235,11 @@ class AuthRouteTests(RouteTestCase):
                 table: connection.execute(
                     f"SELECT COUNT(*) FROM {table}"
                 ).fetchone()[0]
-                for table in ("Roles", "Employees", "Users")
+                for table in ("Employees", "Users")
             }
         finally:
             connection.close()
-        self.assertEqual(counts, {"Roles": 1, "Employees": 1, "Users": 2})
+        self.assertEqual(counts, {"Employees": 2, "Users": 2})
 
     def test_disabled_user_login_shows_error(self):
         connection = sqlite3.connect(self.database_path)

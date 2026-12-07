@@ -275,93 +275,133 @@ class WorkforceIQTestCase(unittest.TestCase):
             self.assertEqual(response.status_code, 302, msg=path)
             self.assertIn("/login", response.location, msg=path)
 
-    def test_registration_creates_user_and_employee(self):
-        response = self.client.post(
-            "/register",
-            data={
-                "username": "newuser",
-                "password": "password123",
-                "first_name": "Robbie",
-                "last_name": "Example",
-                "job_title": "Shift Supervisor",
-                "level": "Manager",
-                "hourly_rate": "28.50",
-                "csrf_token": self.get_csrf_token(),
-            },
-            follow_redirects=False,
-        )
+    def register_data(self, **overrides):
+        data = {
+            "employee_id": "3",          # Carol Example, no account yet
+            "last_name": "Example",
+            "username": "newuser",
+            "password": "password123",
+            "csrf_token": self.get_csrf_token(),
+        }
+        data.update(overrides)
+        return data
+
+    def count_rows(self, table):
+        connection = sqlite3.connect(self.database_path)
+        try:
+            return connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        finally:
+            connection.close()
+
+    def test_registration_creates_account_for_existing_employee(self):
+        employees_before = self.count_rows("Employees")
+
+        response = self.client.post("/register", data=self.register_data())
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
 
         connection = sqlite3.connect(self.database_path)
         user = connection.execute(
-            "SELECT userid, system_role_id FROM Users WHERE username = ?",
+            "SELECT system_role_id, employee_id FROM Users WHERE username = ?",
             ("newuser",),
         ).fetchone()
-        employee = connection.execute(
-            """
-            SELECT Employees.first_name, Employees.last_name,
-                   Roles.role_name, Employees.hourly_rate
-            FROM Users
-            JOIN Employees ON Employees.employee_id = Users.employee_id
-            JOIN Roles ON Roles.role_id = Employees.role_id
-            WHERE Users.userid = ?
-            """,
-            (user[0],),
-        ).fetchone()
         connection.close()
 
-        self.assertEqual(user[1], 2)  # "Manager" is system role 2
-        self.assertEqual(employee, ("Robbie", "Example", "Shift Supervisor", 28.5))
+        # Role comes from Carol's employee record (Associate = 1)
+        self.assertEqual(user, (1, 3))
+        # No employee record is created by registering
+        self.assertEqual(self.count_rows("Employees"), employees_before)
 
-    def test_registration_rejects_invalid_fields(self):
+    def test_registration_ignores_role_and_wage_fields(self):
         response = self.client.post(
             "/register",
-            data={
-                "username": "",
-                "password": "",
-                "first_name": "Dana2",
-                "last_name": "3Example",
-                "job_title": "",
-                "level": "Associate",
-                "hourly_rate": "12.345",
-                "csrf_token": self.get_csrf_token(),
-            },
+            data=self.register_data(level="Administrator", hourly_rate="100.00",
+                                    job_title="Owner"),
         )
 
-        self.assertEqual(response.status_code, 400)
-        self.assertIn(b"Username is required.", response.data)
-        self.assertIn(b"Password is required.", response.data)
-        self.assertIn(b"First name must not contain numbers.", response.data)
-        self.assertIn(b"Last name must not contain numbers.", response.data)
-        self.assertIn(b"Job title is required.", response.data)
-        self.assertIn(b"no more than 2 digits", response.data)
-
-    def test_registration_rejects_duplicate_username(self):
-        response = self.client.post(
-            "/register",
-            data={
-                "username": "test",  # already exists in create_test_database
-                "password": "password123",
-                "first_name": "Robbie",
-                "last_name": "Example",
-                "job_title": "Cashier",
-                "level": "Associate",
-                "hourly_rate": "15.00",
-                "csrf_token": self.get_csrf_token(),
-            },
-        )
-
-        self.assertEqual(response.status_code, 400)
-
-        # The failed registration must not leave a half-created employee behind
+        self.assertEqual(response.status_code, 302)
         connection = sqlite3.connect(self.database_path)
-        count = connection.execute(
-            "SELECT COUNT(*) FROM Employees WHERE first_name = ?", ("Robbie",)
+        role = connection.execute(
+            "SELECT system_role_id FROM Users WHERE username = 'newuser'"
+        ).fetchone()[0]
+        rate = connection.execute(
+            "SELECT hourly_rate FROM Employees WHERE employee_id = 3"
         ).fetchone()[0]
         connection.close()
-        self.assertEqual(count, 0)
+        self.assertEqual(role, 1)
+        self.assertEqual(rate, 22.5)
+
+    def test_registration_rejects_unknown_employee_id(self):
+        users_before = self.count_rows("Users")
+
+        response = self.client.post("/register", data=self.register_data(employee_id="999"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"could not match that employee ID", response.data)
+        self.assertEqual(self.count_rows("Users"), users_before)
+
+    def test_registration_rejects_wrong_last_name(self):
+        users_before = self.count_rows("Users")
+
+        response = self.client.post("/register", data=self.register_data(last_name="Nobody"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"could not match that employee ID", response.data)
+        self.assertEqual(self.count_rows("Users"), users_before)
+
+    def test_registration_rejects_employee_who_already_has_account(self):
+        users_before = self.count_rows("Users")
+
+        # Bob (employee 2) already owns the "test" login.
+        response = self.client.post("/register", data=self.register_data(employee_id="2"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.count_rows("Users"), users_before)
+
+    def test_registration_rejects_inactive_employee(self):
+        connection = sqlite3.connect(self.database_path)
+        connection.execute("UPDATE Employees SET active = 0 WHERE employee_id = 3")
+        connection.commit()
+        connection.close()
+        users_before = self.count_rows("Users")
+
+        response = self.client.post("/register", data=self.register_data())
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.count_rows("Users"), users_before)
+
+    def test_registration_rejects_missing_fields(self):
+        response = self.client.post(
+            "/register",
+            data=self.register_data(employee_id="", last_name="", username="", password=""),
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"Employee ID is required.", response.data)
+        self.assertIn(b"Last name is required.", response.data)
+        self.assertIn(b"Username is required.", response.data)
+        self.assertIn(b"Password is required.", response.data)
+
+    def test_registration_rejects_non_numeric_employee_id(self):
+        for bad in ("abc", "-3", "0", "1.5"):
+            with self.subTest(employee_id=bad):
+                response = self.client.post(
+                    "/register", data=self.register_data(employee_id=bad))
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(b"Employee ID must be a positive whole number.", response.data)
+
+    def test_registration_rejects_duplicate_username(self):
+        users_before = self.count_rows("Users")
+
+        response = self.client.post(
+            "/register",
+            data=self.register_data(username="test"),  # already exists
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"Username already exists.", response.data)
+        self.assertEqual(self.count_rows("Users"), users_before)
 
     def test_forecast_page_loads_for_authenticated_manager(self):
         """
