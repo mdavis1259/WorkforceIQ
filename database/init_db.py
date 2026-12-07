@@ -10,7 +10,7 @@ conn = sqlite3.connect(DB_PATH)
 cursor = conn.cursor()
 
 # Drop existing tables
-# TODO: remove later, only for development purposes
+# Only for development purposes, would be dropped in production
 cursor.execute("DROP TABLE IF EXISTS ShiftAssignments")
 cursor.execute("DROP TABLE IF EXISTS Schedules")
 cursor.execute("DROP TABLE IF EXISTS StaffingRequirements")

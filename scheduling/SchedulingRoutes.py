@@ -272,7 +272,6 @@ def schedule_workbench():
             "requirements": []
         }
 
-        # TODO: Rebuilding route
         forecast_status = "missing"
 
         today = datetime.today().date().isoformat()

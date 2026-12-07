@@ -424,7 +424,6 @@ class SchedulingRepository:
         
         self.conn.commit()
 
-# TODO: Compatibility Methods to remove after refactor
     def update_staffing_requirement(self, requirement_id, required_count):
         return self.update_staffing_required_count(requirement_id, required_count)
 

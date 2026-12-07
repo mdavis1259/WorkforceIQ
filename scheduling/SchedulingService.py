@@ -67,12 +67,6 @@ class SchedulingService:
     def validate_shift_assignment(self, assignment: ShiftAssignment, week_start):
         employee = self.employee_service.get_employee(assignment.employee_id)
 
-        # Required Role
-        print("EMPLOYEE ROLE:", employee.role_id, type(employee.role_id))
-        print("ASSIGNMENT:", assignment.role_id, type(assignment.role_id))
-        print("EQUAL:", employee.role_id == assignment.role_id)
-
-
         if employee.role_id != int(assignment.role_id):
             raise RuleViolationError(
                 f"Employee role {employee.role_id} does not match required role {assignment.role_id}.",
