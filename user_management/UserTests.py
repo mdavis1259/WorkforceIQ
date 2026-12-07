@@ -256,6 +256,42 @@ class UserManagementTests(unittest.TestCase):
                 100
             )
 
+    def test_create_user_rejects_non_integer_employee_id(self):
+        for bad in ("abc", "1", 0, -5, 1.5, True):
+            with self.subTest(employee_id=bad):
+                with self.assertRaises(ValidationError) as error:
+                    self.service.create_user("newuser", 1, bad)
+                self.assertEqual(error.exception.details[0]["field"], "employee_id")
+
+    def test_create_user_rejects_unknown_employee(self):
+        employees = Mock()
+        employees.get_employee.side_effect = NotFoundError("Employee 999 was not found.")
+        service = UserService(self.repository, employees)
+        with self.assertRaises(ValidationError) as error:
+            service.create_user("newuser", 1, 999)
+        self.assertEqual(error.exception.details[0]["field"], "employee_id")
+        self.assertIn("999", error.exception.details[0]["issue"])
+        self.assertEqual(
+            self.connection.execute("SELECT COUNT(*) FROM Users").fetchone()[0], 1
+        )
+
+    def test_create_user_rejects_inactive_employee(self):
+        employees = Mock()
+        employees.get_employee.return_value = SimpleNamespace(active=False)
+        service = UserService(self.repository, employees)
+        with self.assertRaises(ValidationError) as error:
+            service.create_user("newuser", 1, 7)
+        self.assertEqual(error.exception.details[0]["field"], "employee_id")
+        self.assertIn("inactive", error.exception.details[0]["issue"].lower())
+
+    def test_create_user_accepts_existing_active_employee(self):
+        employees = Mock()
+        employees.get_employee.return_value = SimpleNamespace(active=True)
+        service = UserService(self.repository, employees)
+        user, _ = service.create_user("newuser", 1, 7)
+        self.assertEqual(user.employee_id, 7)
+        employees.get_employee.assert_called_once_with(7)
+
     def test_create_user_rejects_employee_with_existing_user(self):
         for inactive in (False, True):
             with self.subTest(inactive=inactive):
@@ -341,6 +377,32 @@ class UserRouteTests(RouteTestCase):
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.get_json()["error"]["details"][0]["field"], "employee_id")
+
+    def test_create_user_rejects_nonexistent_employee_id(self):
+        self.sign_in_as_admin()
+        token = self.csrf_token()
+        for endpoint, kwargs in (
+            ("/api/users/temporary", {
+                "json": {"username": "ghost", "employee_id": 999, "system_role_id": 1},
+            }),
+            ("/api/users", {
+                "data": {"username": "ghost", "employee_id": "999",
+                         "system_role_id": "1", "password": PASSWORD},
+            }),
+        ):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(
+                    endpoint, headers={"X-CSRF-Token": token}, **kwargs
+                )
+                self.assertIn(response.status_code, (400, 404))
+        connection = sqlite3.connect(self.database_path)
+        try:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM Users WHERE username = 'ghost'"
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(count, 0)
 
     def test_users_page_includes_hidden_inactive_users(self):
         connection = sqlite3.connect(self.database_path)
@@ -470,6 +532,29 @@ class UserRouteTests(RouteTestCase):
         self.assertIn(b'navigator.clipboard.writeText', response.data)
         self.assertIn(b'"/api/users/temporary"', response.data)
         self.assertIn(b'"X-CSRF-Token":', response.data)
+
+    def test_users_page_employee_dropdown_lists_only_unassigned_employees(self):
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute(
+                "CREATE TABLE EmployeeQualifications "
+                "(employee_id INTEGER, qualification_id INTEGER)"
+            )
+            connection.execute(
+                "INSERT INTO Employees (role_id, first_name, last_name, hourly_rate) "
+                "VALUES (1, 'Nina', 'Newhire', 15.0)"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.sign_in_as_admin()
+        response = self.client.get("/users")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertRegex(response.data, rb'<select\s+id="employee_id"')
+        self.assertIn(b"Nina Newhire (ID 2)", response.data)
+        self.assertNotIn(b"Mara Manager (ID 1)", response.data)
 
     def test_get_users_requires_administrator(self):
         self.sign_in()

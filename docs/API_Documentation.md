@@ -118,15 +118,24 @@ Authenticate user and establish a session.
 
 ## POST /register
 
-Create a user account and automatically log the user in.
+Create a user account for an existing employee and automatically log the user in.
 
 ### Authorization
 
 Public
 
+### Form fields
+
+| Field | Description |
+|---------|---------|
+| employee_id | ID of an existing, active employee who does not yet have an account |
+| last_name | Must match the employee record |
+| username | Must be unique |
+| password | Chosen by the user |
+
 ### Notes
 
-Current implementation is being revised to associate new user accounts with existing employee records.
+Role and pay come from the employee record, never from the request. An unknown ID, a last name that does not match, an inactive employee, or an employee who already has an account is rejected with a 400 and no account is created.
 
 ---
 

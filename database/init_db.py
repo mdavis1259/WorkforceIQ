@@ -309,7 +309,11 @@ cursor.executemany(
         (2, 'Bob', 'Manager', 20.00),
         (2, 'Isabella', 'Manager', 21.00),
 
-        (3, 'Charlie', 'Administrator', 25.00)
+        (3, 'Charlie', 'Administrator', 25.00),
+
+        (1, 'Test', 'Employee', 15.00),
+        (2, 'Test', 'Manager', 15.00),
+        (3, 'Test', 'Administrator', 15.00)
     ],
 )
 

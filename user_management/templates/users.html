@@ -109,13 +109,20 @@
     </p>
 
     <p>
-        <label for="employee_id">Employee ID</label><br>
-        <input
-            type="number"
+        <label for="employee_id">Employee</label><br>
+        {% set taken_employee_ids = users | map(attribute='employee_id') | list %}
+        <select
             id="employee_id"
             name="employee_id"
             required
         >
+            <option value="" selected disabled>Select an employee</option>
+            {% for employee in employees if employee.employee_id not in taken_employee_ids %}
+            <option value="{{ employee.employee_id }}">
+                {{ employee.first_name }} {{ employee.last_name }} (ID {{ employee.employee_id }})
+            </option>
+            {% endfor %}
+        </select>
     </p>
 
     <p>

@@ -66,6 +66,20 @@
                     class="registration-form"
                 >
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <p class="subtitle">
+                        Use the employee ID your manager gave you. Your role and
+                        pay come from your employee record.
+                    </p>
+                    <div class="form-group">
+                        <input id="register-employee-id" type="number" name="employee_id"
+                            min="1" step="1" placeholder="Employee ID"
+                            value="{{ registration.employee_id if registration else '' }}" required>
+                    </div>
+                    <div class="form-group">
+                        <input id="register-last-name" type="text" name="last_name"
+                            pattern="[^0-9]*" placeholder="Last name"
+                            value="{{ registration.last_name if registration else '' }}" required>
+                    </div>
                     <div class="form-group">
                         <input id="register-username" type="text" name="username"
                             placeholder="Username"
@@ -74,36 +88,6 @@
                     <div class="form-group">
                         <input id="register-password" type="password" name="password"
                             placeholder="Password" required>
-                    </div>
-                    <div class="form-group">
-                        <input id="first-name" type="text" name="first_name"
-                            pattern="[^0-9]*"
-                            placeholder="First name"
-                            value="{{ registration.first_name if registration else '' }}" required>
-                    </div>
-                    <div class="form-group">
-                        <input id="last-name" type="text" name="last_name"
-                            pattern="[^0-9]*"
-                            placeholder="Last name"
-                            value="{{ registration.last_name if registration else '' }}" required>
-                    </div>
-                    <div class="form-group">
-                        <input id="job-title" type="text" name="job_title"
-                            placeholder="Job title"
-                            value="{{ registration.job_title if registration else '' }}" required>
-                    </div>
-                    <div class="form-group">
-                        <select id="job-level" name="level" required>
-                            <option value="">Select a level</option>
-                            <option value="Associate" {% if registration and registration.level == 'Associate' %}selected{% endif %}>Associate</option>
-                            <option value="Manager" {% if registration and registration.level == 'Manager' %}selected{% endif %}>Manager</option>
-                            <option value="Administrator" {% if registration and registration.level == 'Administrator' %}selected{% endif %}>Administrator</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <input id="hourly_rate" type="number" name="hourly_rate" min="0" step="0.01"
-                            placeholder="Hourly Wage"
-                            value="{{ registration.hourly_rate if registration else '' }}" required>
                     </div>
                     <button type="submit" class="btn">Submit Registration</button>
                     <button type="button" class="btn" id="close-registration" style="margin-top: 12px;">
